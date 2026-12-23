@@ -1,102 +1,126 @@
 @import 'tailwindcss';
 
-/* Fonts are self-hosted (Latin subsets only) so the app works offline and stays light. SIL OFL 1.1. */
+/* Fonts are self-hosted (Latin subsets only) so the app works offline and stays light. SIL OFL 1.1.
+   Atkinson Hyperlegible keeps 0 and O, 1 and l apart, which matters in a subject made of 0s and 1s. */
 @font-face {
-  font-family: 'Inter Var';
-  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
-  font-weight: 100 900;
+  font-family: 'Atkinson Next';
+  src: url('./assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
-  font-family: 'Fraunces Var';
-  src: url('./assets/fonts/fraunces-latin-wght-normal.woff2') format('woff2-variations');
-  font-weight: 100 900;
+  font-family: 'Atkinson Mono';
+  src: url('./assets/fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
   font-display: swap;
 }
+/* Textbook letters for Boolean expressions. */
 @font-face {
-  font-family: 'Plex Mono';
-  src: url('./assets/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Plex Mono';
-  src: url('./assets/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
-  font-weight: 600;
+  font-family: 'STIX Text';
+  src: url('./assets/fonts/stix-two-text-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 400 700;
   font-display: swap;
 }
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
- * Design tokens. "Lab bench" identity: warm paper, ink, an oscilloscope-teal
- * accent, and a signal pair — amber for logic 1 (lit) and slate for logic 0 (dark).
- * Signal colour is never used alone: every state also carries a 1/0 label and a
- * solid/dashed wire style.
+ * Design tokens. By day the app is an exercise book: white pages, blue ballpoint,
+ * a red margin line, and a yellow highlighter for logic 1. In the dark theme it is
+ * the blackboard: green-black with chalk colours. Signal colour is never used
+ * alone: every state also carries a 1/0 label and a solid/dashed wire style.
  */
 :root {
-  --paper: #f4f2eb;
+  --paper: #f5f8fd;
   --surface: #ffffff;
-  --surface-2: #ece9df;
-  --surface-3: #e2ded1;
-  --ink: #14161b;
-  --ink-2: #474c58;
-  --ink-3: #5f6472;
-  --line: #d6d1c3;
-  --line-strong: #b9b3a3;
-  --accent: #0b6b65;
-  --accent-hover: #095853;
+  --surface-2: #e9effa;
+  --surface-3: #d9e3f3;
+  --ink: #131d38;
+  --ink-2: #3f4c69;
+  --ink-3: #55617c;
+  --line: #cbd7ea;
+  --line-strong: #93a5c2;
+  --rule: #c3d6f2;
+  --margin: #e5707f;
+  --cover: #14214a;
+  --cover-ink: #ffffff;
+  --cover-ink-2: #c6d1ee;
+  --accent: #1c4cb8;
+  --accent-hover: #143a92;
   --accent-ink: #ffffff;
-  --accent-soft: #dcefec;
-  --hi: #f0a400;
-  --hi-strong: #c98500;
-  --hi-soft: #fff0c4;
-  --hi-ink: #5c3c00;
-  --lo: #7d8699;
-  --lo-soft: #e4e7ee;
-  --lo-ink: #2f3542;
-  --ok: #1b7a4b;
-  --ok-soft: #dff2e6;
-  --bad: #b8322f;
-  --bad-soft: #fbe5e2;
-  --info: #2d4fc4;
-  --info-soft: #e3e9fb;
-  --focus: #2d4fc4;
-  --shadow: 0 1px 2px rgb(20 22 27 / 6%), 0 6px 20px -8px rgb(20 22 27 / 12%);
-  --grid: rgb(20 22 27 / 5%);
+  --accent-soft: #dde8ff;
+  --hi: #ffd21a;
+  --hi-strong: #b98900;
+  --hi-soft: #fff1ab;
+  --hi-ink: #4f3b00;
+  --lo: #75839c;
+  --lo-soft: #e3e9f3;
+  --lo-ink: #2d3a55;
+  --ok: #14713d;
+  --ok-soft: #dcf3e4;
+  --bad: #b9252f;
+  --bad-soft: #ffe5e4;
+  --info: #1c4cb8;
+  --info-soft: #eaf1ff;
+  --focus: #c2255c;
+  --g1: #b9252f;
+  --g2: #1c4cb8;
+  --g3: #14713d;
+  --g4: #7a2ea0;
+  --g5: #a34a08;
+  --g6: #0c6880;
+  --g7: #b01a5b;
+  --g8: #4a6d0c;
+  --g-ink: #ffffff;
+  --shadow: none;
+  --grid: rgb(28 76 184 / 9%);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #0d1015;
-  --surface: #14181f;
-  --surface-2: #1b2029;
-  --surface-3: #232a35;
-  --ink: #e8ebf0;
-  --ink-2: #b3bac7;
-  --ink-3: #959dac;
-  --line: #2a313c;
-  --line-strong: #3c4553;
-  --accent: #45c2b5;
-  --accent-hover: #63d2c6;
-  --accent-ink: #062320;
-  --accent-soft: #10302d;
-  --hi: #ffc23d;
-  --hi-strong: #ffd36e;
-  --hi-soft: #3a2d0c;
-  --hi-ink: #ffe3a1;
-  --lo: #6f788b;
-  --lo-soft: #222833;
-  --lo-ink: #c9cfda;
-  --ok: #4fc78c;
-  --ok-soft: #12301f;
-  --bad: #ff7d72;
-  --bad-soft: #3a1714;
-  --info: #8ea6ff;
-  --info-soft: #18213f;
-  --focus: #8ea6ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px -10px rgb(0 0 0 / 60%);
-  --grid: rgb(255 255 255 / 4%);
+  --paper: #0f1b18;
+  --surface: #152522;
+  --surface-2: #1d312d;
+  --surface-3: #27403a;
+  --ink: #f0f5f1;
+  --ink-2: #c0cec7;
+  --ink-3: #9fb0a8;
+  --line: #2b433d;
+  --line-strong: #56736a;
+  --rule: #2b443e;
+  --margin: #c96d79;
+  --cover: #0a1311;
+  --cover-ink: #f0f5f1;
+  --cover-ink-2: #b7c6bf;
+  --accent: #9dc3ff;
+  --accent-hover: #bdd6ff;
+  --accent-ink: #0a1a33;
+  --accent-soft: #1e3551;
+  --hi: #ffd84a;
+  --hi-strong: #ffe07a;
+  --hi-soft: #4a3f12;
+  --hi-ink: #ffeaa3;
+  --lo: #7f948b;
+  --lo-soft: #22352f;
+  --lo-ink: #cfdbd5;
+  --ok: #74d79a;
+  --ok-soft: #17372a;
+  --bad: #ff948d;
+  --bad-soft: #452221;
+  --info: #9dc3ff;
+  --info-soft: #192d3d;
+  --focus: #ff9ec1;
+  --g1: #ff948d;
+  --g2: #9dc3ff;
+  --g3: #74d79a;
+  --g4: #dcb0ff;
+  --g5: #ffb86b;
+  --g6: #74d9ea;
+  --g7: #ff9ec1;
+  --g8: #bfe072;
+  --g-ink: #10201c;
+  --shadow: none;
+  --grid: rgb(255 255 255 / 5%);
   color-scheme: dark;
 }
 
@@ -127,10 +151,24 @@
   --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-sans: 'Inter Var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Fraunces Var', ui-serif, Georgia, serif;
-  --font-mono: 'Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-  --radius-card: 14px;
+  --color-rule: var(--rule);
+  --color-margin: var(--margin);
+  --color-cover: var(--cover);
+  --color-cover-ink: var(--cover-ink);
+  --color-cover-ink-2: var(--cover-ink-2);
+  --font-sans: 'Atkinson Next', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Atkinson Next', ui-sans-serif, system-ui, sans-serif;
+  --font-math: 'STIX Text', 'STIX Two Math', 'Cambria Math', Georgia, serif;
+  --font-mono: 'Atkinson Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Nothing smaller than this: most students read on a phone. */
+  --text-xs: 0.85rem;
+  --text-sm: 0.95rem;
+  /* Paper has square corners: one small radius everywhere. */
+  --radius-md: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-card: 6px;
   --shadow-card: var(--shadow);
 }
 
@@ -144,7 +182,7 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: 'cv11', 'ss01';
+    font-size: 1.03rem;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
@@ -153,8 +191,8 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-variation-settings: 'opsz' 72;
-    letter-spacing: -0.015em;
+    font-weight: 750;
+    letter-spacing: -0.02em;
     line-height: 1.15;
     text-wrap: balance;
   }
@@ -192,16 +230,17 @@
     gap: 0.5rem;
     min-height: 44px;
     padding: 0.55rem 1.1rem;
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 0.95rem;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 1rem;
     line-height: 1.2;
+    text-align: center;
     transition:
       background-color 0.15s,
       border-color 0.15s,
       color 0.15s,
       transform 0.1s;
-    border: 1px solid transparent;
+    border: 1.5px solid transparent;
     user-select: none;
     text-decoration: none;
   }
@@ -218,14 +257,14 @@
   .btn-secondary {
     background: var(--surface);
     color: var(--ink);
-    border-color: var(--line-strong);
+    border-color: var(--ink);
   }
   .btn-secondary:hover:not(:disabled) {
     background: var(--surface-2);
   }
   .btn-ghost {
     background: transparent;
-    color: var(--ink-2);
+    color: var(--accent);
   }
   .btn-ghost:hover:not(:disabled) {
     background: var(--surface-2);
@@ -235,31 +274,27 @@
     opacity: 0.5;
   }
   .btn-sm {
-    min-height: 36px;
-    padding: 0.35rem 0.75rem;
-    font-size: 0.875rem;
+    min-height: 40px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.95rem;
   }
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.15rem 0.6rem;
-    border-radius: 999px;
-    font-size: 0.75rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
     font-weight: 600;
-    letter-spacing: 0.01em;
     border: 1px solid var(--line);
     background: var(--surface-2);
     color: var(--ink-2);
     white-space: nowrap;
   }
   .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.95rem;
     font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--accent);
+    color: var(--ink-3);
   }
   .prose-lab {
     color: var(--ink);
@@ -311,13 +346,97 @@
     border: 0;
   }
 
+  /* A page of working: ruled lines, and a red margin that holds the line numbers. */
+  .book {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .book::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: 2.6rem;
+    width: 1.5px;
+    background: var(--margin);
+    pointer-events: none;
+  }
+  .book > li {
+    position: relative;
+    padding: 0.7rem 0.9rem 0.7rem 3.4rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .book > li:last-child {
+    border-bottom: 0;
+  }
+  .book-n {
+    position: absolute;
+    left: 0;
+    width: 2.6rem;
+    text-align: center;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Highlighter pen. */
+  .marked {
+    background: linear-gradient(transparent 12%, var(--hi-soft) 12%, var(--hi-soft) 92%, transparent 92%);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding: 0 0.12em;
+    margin: 0 -0.12em;
+    border-radius: 2px;
+  }
+
+  /* Switches between views. Buttons wrap instead of running off the side of a phone. */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    border: 1.5px solid var(--ink);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--ink);
+    gap: 1.5px;
+  }
+  .tab {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 0.4rem 0.9rem;
+    white-space: nowrap;
+    font-weight: 650;
+    font-size: 0.98rem;
+    line-height: 1.2;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .tab:hover {
+    background: var(--surface-2);
+  }
+  .tab:focus-visible {
+    outline-offset: -4px;
+  }
+  .tab[aria-pressed='true'],
+  .tab[aria-current='page'],
+  .tab[aria-checked='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
   /* Boolean expressions: real overbars, stacked when nested. */
   .expr {
-    font-family: var(--font-display);
-    font-variation-settings: 'opsz' 24;
+    font-family: var(--font-math);
     font-weight: 500;
+    font-size: 1.08em;
     letter-spacing: 0.01em;
     white-space: nowrap;
+  }
+  /* A long expression may break after an operator, never inside a barred part. */
+  .expr-wrap {
+    white-space: normal;
+  }
+  .expr .expr {
+    font-size: 1em;
   }
   .expr-bar {
     display: inline-block;
@@ -327,7 +446,7 @@
     margin: 0 0.04em;
   }
   .expr-op {
-    margin: 0 0.18em;
+    margin: 0 0.22em;
     font-family: var(--font-sans);
     font-weight: 500;
   }

@@ -1,0 +1,232 @@
+import { canonicalPOS, canonicalSOP } from './canonical';
+import { compareVariables, type Expr, outputsOf, toText, tryParse, variablesOf } from './expression';
+import type { Bit } from './types';
+
+/** A question a student typed, understood. Row outputs use null for a don't-care. */
+export type Problem =
+  | {
+      kind: 'simplify';
+      /** Name of the output, F unless the question names it. */
+      name: string;
+      variables: string[];
+      expr: Expr;
+      outputs: Bit[];
+      given: 'expression' | 'minterms' | 'maxterms' | 'outputs';
+      notes: string[];
+    }
+  /** Only a table of outputs, with don't-cares, so there is no single expression to apply laws to. */
+  | { kind: 'cells'; name: string; variables: string[]; outputs: (Bit | null)[]; notes: string[] }
+  | { kind: 'prove'; variables: string[]; left: Expr; right: Expr; notes: string[] };
+
+export type Reading = { ok: true; problem: Problem } | { ok: false; message: string };
+
+export const MAX_VARIABLES = 6;
+const LETTERS = ['A', 'B', 'C', 'D'];
+
+const fail = (message: string): Reading => ({ ok: false, message });
+const list = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** Words around the maths: "Prove that …", "Simplify: …", "… using Boolean laws". */
+function stripWords(src: string): string {
+  return src
+    .replace(/[\u00a0\u2009\u200b]/g, ' ')
+    .trim()
+    .replace(/^(?:using|by|with)\s+(?:the\s+)?(?:boolean|laws?|k-?maps?|karnaugh|de\s*morgan)[^,:]*[,:]\s*/i, '')
+    .replace(/^(?:please\s+)?(?:prove|show|verify|simplify|minimi[sz]e|reduce|solve|find|draw|expand|factori[sz]e)\b(?:\s+that\b)?(?:\s+the\s+(?:following\s+)?(?:boolean\s+)?(?:expression|function|equation)s?)?\s*:?\s*/i, '')
+    .replace(/\s+(?:using|by|with)\s+(?:the\s+)?(?:boolean|laws?|k-?maps?|karnaugh|algebra|de\s*morgan)\b.*$/i, '')
+    .replace(/[\s,;:]+(?:please\s+)?(?:simplify|minimi[sz]e|reduce|solve|prove)(?:\s+(?:it|this))?$/i, '')
+    .replace(/[;,.?\s]+$/, '')
+    .trim();
+}
+
+const subscripts = (s: string) => s.replace(/[₀-₉]/g, (d) => String(d.charCodeAt(0) - 0x2080));
+const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+
+interface Rows {
+  form: 'minterms' | 'maxterms';
+  rows: number[];
+  dontCares: number[];
+}
+
+/** Σm(0, 1, 3) + d(2), ΠM(4, 5), m0 + m1, M2.M3 — or null when the text is none of these. */
+function readRows(text: string): Rows | null {
+  const s = subscripts(text);
+  const nums = String.raw`\(\s*((?:\d+[\s,]*)*)\)`;
+  const care = String.raw`(?:\s*[+.·]?\s*(?:Σ|∑|Π|∏|sum\s*)?\s*[dDxX]\s*${nums})?`;
+  const sum = new RegExp(String.raw`^(?:(?:Σ|∑|sum\s*(?:of\s*)?)\s*m?|m)\s*${nums}${care}$`).exec(s) ?? new RegExp(String.raw`^sum\s*(?:of\s*)?m?\s*${nums}${care}$`, 'i').exec(s);
+  if (sum) return { form: 'minterms', rows: numbers(sum[1] ?? ''), dontCares: numbers(sum[2] ?? '') };
+  const product = new RegExp(String.raw`^(?:(?:Π|∏|π|pi\s*|product\s*(?:of\s*)?)\s*[Mm]?|M)\s*${nums}${care}$`).exec(s);
+  if (product) return { form: 'maxterms', rows: numbers(product[1] ?? ''), dontCares: numbers(product[2] ?? '') };
+  if (/^m\s*\d+(?:\s*[+,]\s*m\s*\d+)*$/.test(s)) return { form: 'minterms', rows: numbers(s), dontCares: [] };
+  if (/^M\s*\d+(?:\s*[.·,]?\s*M\s*\d+)*$/.test(s)) return { form: 'maxterms', rows: numbers(s), dontCares: [] };
+  return null;
+}
+
+/** A row-by-row output column such as 0110 1001 (X or - for a don't-care). */
+function readOutputs(text: string): (Bit | null)[] | null {
+  if (!/^[01xX\-\s,]+$/.test(text)) return null;
+  const cells = text.replace(/[\s,]/g, '');
+  if (![4, 8, 16].includes(cells.length) || !/[01]/.test(cells)) return null;
+  return [...cells].map((c) => (c === '0' ? 0 : c === '1' ? 1 : null));
+}
+
+/** Build a problem from the outputs of every row. */
+export function problemFromOutputs(outputs: readonly (Bit | null)[], variables: string[], given: 'minterms' | 'maxterms' | 'outputs' = 'outputs', name = 'F', notes: string[] = []): Problem {
+  if (outputs.some((o) => o === null)) return { kind: 'cells', name, variables, outputs: [...outputs], notes };
+  const bits = outputs as Bit[];
+  return { kind: 'simplify', name, variables, expr: given === 'maxterms' ? canonicalPOS(bits, variables) : canonicalSOP(bits, variables), outputs: bits, given, notes };
+}
+
+const renamed = (e: Expr, name: (n: string) => string): Expr => {
+  switch (e.type) {
+    case 'const':
+      return e;
+    case 'var':
+      return { type: 'var', name: name(e.name) };
+    case 'not':
+      return { ...e, operand: renamed(e.operand, name) };
+    default:
+      return { ...e, operands: e.operands.map((o) => renamed(o, name)) };
+  }
+};
+
+/** "Function header" on the left of an equals sign: F, Y, Output, F(A, B, C), F(ABC). */
+function readHeader(text: string): { name: string; variables: string[] | null } | null {
+  const call = /^([A-Za-z][A-Za-z0-9]*)\s*[([]\s*([A-Za-z][A-Za-z0-9,\s]*?)\s*[)\]]$/.exec(text);
+  if (call) {
+    const inside = subscripts(call[2] as string);
+    const variables = inside.includes(',') ? inside.split(/\s*,\s*/).filter(Boolean) : (inside.match(/[A-Za-z]\d*/g) ?? []);
+    if (variables.every((v) => /^[A-Za-z]\d*$/.test(v)) && new Set(variables).size === variables.length) return { name: call[1] as string, variables };
+  }
+  if (/^(?:[A-Za-z]\d*|out(?:put)?|result|ans(?:wer)?|function)$/i.test(text)) return { name: text.length > 1 && /[a-z]{2}/i.test(text) ? 'F' : text, variables: null };
+  return null;
+}
+
+/**
+ * Understand whatever a student types: an expression in any common notation,
+ * an equation to prove, a list of minterms or maxterms, or a column of outputs.
+ * Anything that was open to more than one reading is explained in `notes`, so a
+ * misreading is never silent.
+ */
+export function readProblem(raw: string): Reading {
+  const text = stripWords(raw.normalize('NFC'));
+  if (!text) return fail('Type a question first, for example [[A.B + A\'.C]].');
+
+  const sides = text.split(/\s*(?:==+|=|≡|⇔|↔)\s*/);
+  if (sides.some((s) => s === '') && sides.length > 1) {
+    return fail(sides[0] === '' ? 'There is nothing before the “=”. Type both sides, or leave out the “=”.' : 'There is nothing after the “=”. Type both sides, or leave out the “=”.');
+  }
+
+  // A name on the left is only a label: F = …, F(A, B, C) = …
+  let name = 'F';
+  let order: string[] | null = null;
+  const notes: string[] = [];
+  if (sides.length > 1) {
+    const header = readHeader(sides[0] as string);
+    const rest = sides.slice(1).join(' + ');
+    const used = tryParse(rest);
+    const usedNames = used.ok ? variablesOf(used.expr) : [];
+    const isLabel = header && (header.variables ? !usedNames.includes(header.name) : !usedNames.includes(header.name) && (sides.length === 2 || !used.ok || usedNames.length > 0));
+    if (header && isLabel) {
+      name = header.name;
+      order = header.variables;
+      sides.shift();
+      if (!header.variables && /^[A-E]$/i.test(header.name) && sides.length === 1) notes.push(`I took ${header.name} as the name of the output, because it is alone before the “=”.`);
+    }
+  }
+  if (sides.length > 2) return fail(`There are ${sides.length - 1} equals signs here. Type one equation at a time, such as [[A + A'.B = A + B]].`);
+  if (order && (order.length < 1 || order.length > MAX_VARIABLES)) return fail(`I can work with up to ${MAX_VARIABLES} inputs.`);
+
+  if (sides.length === 1) {
+    const body = sides[0] as string;
+    const rows = readRows(body);
+    if (rows) return fromRows(rows, order, name, notes);
+    const outputs = readOutputs(body);
+    if (outputs) {
+      const n = Math.log2(outputs.length);
+      if (order && order.length !== n) return fail(`${order.length} inputs need ${2 ** order.length} output values, one for each row. You typed ${outputs.length}.`);
+      const variables = order ?? LETTERS.slice(0, n);
+      notes.push(`I read this as the output column of a truth table with ${n} inputs, from row ${'0'.repeat(n)} to row ${'1'.repeat(n)}.`);
+      return { ok: true, problem: problemFromOutputs(outputs, variables, 'outputs', name, notes) };
+    }
+  }
+
+  const exprs: Expr[] = [];
+  for (const side of sides) {
+    const read = readExpression(side, notes);
+    if (!read.ok) return fail(sides.length > 1 ? `On the ${exprs.length === 0 ? 'left' : 'right'} side: ${read.message}` : read.message);
+    exprs.push(read.expr);
+  }
+
+  // A and a in one question are almost always the same input, typed carelessly.
+  const names = new Set(exprs.flatMap(variablesOf));
+  const twice = [...names].filter((n) => n !== n.toUpperCase() && names.has(n.toUpperCase()));
+  if (twice.length > 0) {
+    notes.push(`I treated ${list(twice.map((n) => `${n} and ${n.toUpperCase()}`))} as the same input.`);
+    for (let i = 0; i < exprs.length; i++) exprs[i] = renamed(exprs[i] as Expr, (n) => (twice.includes(n) ? n.toUpperCase() : n));
+  }
+
+  let variables = [...new Set(exprs.flatMap(variablesOf))].sort(compareVariables);
+  if (order) {
+    const unknown = variables.filter((v) => !order.includes(v));
+    if (unknown.length) return fail(`${list(unknown)} ${unknown.length === 1 ? 'is' : 'are'} not in the list of inputs (${order.join(', ')}).`);
+    variables = order;
+  }
+  if (variables.length > MAX_VARIABLES) {
+    return fail(`That reads as ${variables.length} different inputs (${variables.join(', ')}). I can work with up to ${MAX_VARIABLES}. If you typed words, leave them out and type only the expression.`);
+  }
+  const [left, right] = exprs as [Expr, Expr | undefined];
+  if (right) return { ok: true, problem: { kind: 'prove', variables, left, right, notes } };
+  return { ok: true, problem: { kind: 'simplify', name, variables, expr: left, outputs: outputsOf(left, variables), given: 'expression', notes } };
+}
+
+function fromRows(rows: Rows, order: string[] | null, name: string, notes: string[]): Reading {
+  const word = rows.form === 'minterms' ? 'minterm' : 'maxterm';
+  const top = Math.max(0, ...rows.rows, ...rows.dontCares);
+  if (rows.rows.length === 0 && rows.dontCares.length === 0) return fail(`List the ${word} numbers inside the brackets, such as ${rows.form === 'minterms' ? 'Σm(1, 3)' : 'ΠM(0, 2)'}.`);
+  const n = order?.length ?? Math.max(2, Math.ceil(Math.log2(top + 1)));
+  if (top >= 2 ** n || n > MAX_VARIABLES) {
+    return fail(order ? `With ${n} inputs the ${word} numbers go from 0 to ${2 ** n - 1}, so ${top} is too large.` : `The number ${top} is too large. With 4 inputs the ${word} numbers go from 0 to 15.`);
+  }
+  const both = rows.rows.filter((r) => rows.dontCares.includes(r));
+  if (both.length) return fail(`${list(both.map(String))} ${both.length === 1 ? 'is' : 'are'} in both lists. A row is either a ${word} or a don’t-care, not both.`);
+  const variables = order ?? [...LETTERS, 'E', 'F'].slice(0, n);
+  if (!order) notes.push(`You did not name the inputs, so I used ${list(variables)}: the largest number is ${top}, which needs ${n} inputs. For more inputs, write them first: F(${LETTERS.slice(0, Math.min(4, n + 1)).join(',')}) = …`);
+  const on: Bit = rows.form === 'minterms' ? 1 : 0;
+  const outputs = Array.from({ length: 2 ** n }, (_, i): Bit | null => (rows.dontCares.includes(i) ? null : rows.rows.includes(i) ? on : on === 1 ? 0 : 1));
+  return { ok: true, problem: problemFromOutputs(outputs, variables, rows.form, name, notes) };
+}
+
+type ExprReading = { ok: true; expr: Expr } | { ok: false; message: string };
+
+function readExpression(src: string, notes: string[]): ExprReading {
+  let text = src;
+  // "A x B" with a small x between capitals is a multiplication sign, not an input called x.
+  if (/[A-Z0-9)'’]\s+x\s+[A-Z(~!]/.test(text) && !/[a-wyz]/.test(text.replace(/\b(?:and|or|not|xor|nand|nor|xnor)\b/g, ''))) {
+    text = text.replace(/\s+x\s+/g, ' . ');
+    notes.push('I read the small x as “times”, which means AND.');
+  }
+  const named = [...new Set(text.match(/C_?(?:in|out)\b/g) ?? [])];
+  if (named.length) text = text.replace(/C_(in|out)\b/g, 'C$1');
+  const parsed = tryParse(text, { variables: ['Cin', 'Cout'] });
+  if (!parsed.ok) {
+    const at = parsed.error.position;
+    const near = text.slice(Math.max(0, at - 6), at + 1).trim();
+    return { ok: false, message: `${parsed.error.message}${near && at < text.length ? ` (near “${near}”)` : ''}.` };
+  }
+  const run = text.match(/[A-Z]{3,}|[a-z]{3,}/g)?.find((w) => /nand|xnor|xor|nor|and|not/i.test(w) && !/^(?:nand|xnor|xor|nor|and|not)$/i.test(w));
+  if (run) notes.push(`I read ${run} as ${run.length} inputs multiplied together (${[...run].join('.')}). If you meant a gate name, put spaces around it.`);
+  const chain = /\b(nand|nor|xnor)\b[^()]*\b\1\b/i.exec(text)?.[1]?.toUpperCase();
+  if (chain) notes.push(`I worked through the ${chain}s from left to right, two at a time. For one ${chain} gate with three inputs, type ${chain}(A, B, C).`);
+  return { ok: true, expr: parsed.expr };
+}
+
+/** The problem as text that reads back to the same problem (for links and for editing). */
+export function problemText(p: Problem): string {
+  if (p.kind === 'prove') return `${toText(p.left)} = ${toText(p.right)}`;
+  if (p.kind === 'simplify' && p.given === 'expression') return toText(p.expr);
+  const rows = (b: Bit | null) => (p.outputs as (Bit | null)[]).flatMap((o, i) => (o === b ? [i] : [])).join(', ');
+  const cares = p.outputs.some((o) => o === null) ? ` + d(${rows(null)})` : '';
+  if (rows(1) === '') return `${p.name}(${p.variables.join(', ')}) = ΠM(${rows(0)})${cares}`;
+  return `${p.name}(${p.variables.join(', ')}) = Σm(${rows(1)})${cares}`;
+}

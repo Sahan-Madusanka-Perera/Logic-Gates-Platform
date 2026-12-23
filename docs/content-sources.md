@@ -21,8 +21,9 @@ Every learning objective has one of these labels (shown in lessons and on the Ab
 * **Supplementary:** extra help that is not examined, for example telling logical `+` apart from
   arithmetic `+`.
 
-Don't-care conditions in K-maps are marked "NOT IN SYLLABUS" in the notes (N p.33). The app does
-not use them.
+Don't-care conditions in K-maps are marked "NOT IN SYLLABUS" in the notes (N p.33). No
+lesson or question uses them. The solver and the K-map page accept them as an extra, labelled as
+such, because some tutors teach them.
 
 ## Originality rules
 

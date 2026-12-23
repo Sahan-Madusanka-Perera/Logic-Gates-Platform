@@ -1,4 +1,11 @@
+import type { Page } from '@playwright/test';
 import { expect, noHorizontalScroll, test } from './fixtures';
+
+/** The practice checker, opened from a solved question. */
+async function openChecker(page: Page, expr: string) {
+  await page.goto(`/solve?q=${encodeURIComponent(expr)}`);
+  await page.getByRole('button', { name: 'Try it yourself' }).click();
+}
 
 test('builder: solve "NOT from NAND" with the keyboard-friendly wiring panel', async ({ page }) => {
   await page.goto('/lab/builder');
@@ -49,34 +56,8 @@ test('builder: wire by tapping pins, then undo and redo', async ({ page }) => {
   await expect(page.getByText('Output F is not connected to any gate or input.')).toHaveCount(0);
 });
 
-test('expression lab: table, forms and equivalence come from one engine', async ({ page }) => {
-  await page.goto('/lab/expression');
-  const input = page.getByRole('textbox', { name: 'Expression' });
-  await input.fill("A.B + A.B'");
-  await page.getByRole('button', { name: 'SOP and POS' }).click();
-  await expect(page.getByText('Σm(2, 3)')).toBeVisible();
-  await page.getByRole('button', { name: 'Compare' }).click();
-  await page.getByRole('textbox', { name: 'Compare with' }).fill('A');
-  await expect(page.getByText('Equivalent: the outputs match for every input combination.')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Compare with' }).fill('B');
-  await expect(page.getByText(/Not equivalent\. When A = 0, B = 1/)).toBeVisible();
-});
-
-test('K-map lab: fill from an expression and reveal the simplest form on request', async ({ page }) => {
-  await page.goto('/lab/kmap');
-  await page.getByRole('radio', { name: /^2 / }).click();
-  await page.getByRole('textbox', { name: 'Fill the map from an expression' }).fill("A.B' + A.B");
-  await page.getByRole('button', { name: 'Fill the map' }).click();
-  await expect(page.getByText('The map has 2 cells with 1 and 2 with 0.')).toBeVisible();
-  await expect(page.getByText('SOP:')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show the simplest SOP and POS' }).click();
-  await expect(page.getByText('SOP:')).toBeVisible();
-});
-
-test('expression lab: B.1 is not "already simplest" — the Identity law finishes it', async ({ page }) => {
-  await page.goto('/lab/expression');
-  await page.getByRole('textbox', { name: 'Expression' }).fill('B.1');
-  await page.getByRole('button', { name: 'Simplify with laws' }).click();
+test('try it yourself: B.1 is not "already simplest" — the Identity law finishes it', async ({ page }) => {
+  await openChecker(page, 'B.1');
   await expect(page.getByText(/already fully simplified/)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Nearly there.' })).toContainText('can still be simplified with the Identity law');
 
@@ -85,14 +66,14 @@ test('expression lab: B.1 is not "already simplest" — the Identity law finishe
   await page.getByRole('button', { name: 'Check this step' }).click();
   await expect(page.getByText(/Fully simplified: 1 variable occurrence/)).toBeVisible();
 
-  await page.getByRole('textbox', { name: 'Expression' }).fill('B');
-  await expect(page.getByText(/already fully simplified/)).toBeVisible();
+  // An answer that is already simplest has nothing to practise.
+  await page.goto('/solve?q=B');
+  await expect(page.getByText('It was already as simple as it can be.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try it yourself' })).toHaveCount(0);
 });
 
-test('simplify with laws: the law named is checked, and a jump straight to the answer is not accepted', async ({ page }) => {
-  await page.goto('/lab/expression');
-  await page.getByRole('textbox', { name: 'Expression' }).fill("A.B + A.B'");
-  await page.getByRole('button', { name: 'Simplify with laws' }).click();
+test('try it yourself: the law named is checked, and a jump straight to the answer is not accepted', async ({ page }) => {
+  await openChecker(page, "A.B + A.B'");
   const next = page.getByRole('textbox', { name: 'Next line' });
   const law = page.getByLabel('Law used');
   const check = page.getByRole('button', { name: 'Check this step' });
@@ -126,10 +107,8 @@ test('simplify with laws: the law named is checked, and a jump straight to the a
   await expect(page.getByText(/Fully simplified: 1 variable occurrence/)).toBeVisible();
 });
 
-test('simplify with laws: hint, next line and a full solution from the solver', async ({ page }) => {
-  await page.goto('/lab/expression');
-  await page.getByRole('textbox', { name: 'Expression' }).fill("A.B + A'.C + B.C");
-  await page.getByRole('button', { name: 'Simplify with laws' }).click();
+test('try it yourself: hint, next line and a full solution from the solver', async ({ page }) => {
+  await openChecker(page, "A.B + A'.C + B.C");
 
   // A hint names the law (and picks it in "Law used") without giving the line away.
   await page.getByRole('button', { name: 'Hint' }).click();
@@ -157,10 +136,8 @@ test('simplify with laws: hint, next line and a full solution from the solver', 
   await noHorizontalScroll(page);
 });
 
-test('simplify with laws: the solver starts from the given line when nothing is typed', async ({ page }) => {
-  await page.goto('/lab/expression');
-  await page.getByRole('textbox', { name: 'Expression' }).fill("A.B + A.B'");
-  await page.getByRole('button', { name: 'Simplify with laws' }).click();
+test('try it yourself: the solver starts from the given line when nothing is typed', async ({ page }) => {
+  await openChecker(page, "A.B + A.B'");
   await page.getByRole('button', { name: 'Solve it step by step' }).click();
   const solution = page.getByRole('region', { name: 'Solution' });
   await expect(solution).toContainText('Solution from the given expression · 3 lines, one law each');

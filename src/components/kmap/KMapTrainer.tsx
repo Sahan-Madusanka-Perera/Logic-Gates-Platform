@@ -178,7 +178,7 @@ export function KMapTrainer({ variables, values, editable, onValuesChange, initi
             <ol className="space-y-1.5">
               {groups.map((g, i) => (
                 <li key={i} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
-                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold text-white" style={{ background: GROUP_COLORS[i % GROUP_COLORS.length] }}>
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: GROUP_COLORS[i % GROUP_COLORS.length], color: 'var(--g-ink)' }}>
                     {i + 1}
                   </span>
                   <span className="text-sm text-ink-2">

@@ -4,7 +4,8 @@ import { ScrollRegion } from '@/components/ScrollRegion';
 import { type Cell, type KMapLayout, cellIndex, cellKey, groupRectangles } from '@/lib/logic/kmap';
 import type { Bit } from '@/lib/logic/types';
 
-export const GROUP_COLORS = ['#0b6b65', '#c2410c', '#6d28d9', '#be185d', '#1d4ed8', '#4d7c0f', '#b45309', '#0e7490'];
+/** Group colours change with the theme so that they stay readable; every group also has a number. */
+export const GROUP_COLORS = Array.from({ length: 8 }, (_, i) => `var(--g${i + 1})`);
 
 interface Props {
   layout: KMapLayout;
@@ -13,16 +14,20 @@ interface Props {
   onCellClick?: (cell: Cell) => void;
   selected?: Set<string>;
   groups?: Cell[][];
+  /** Show this group strongly and fade the others. */
+  focus?: number | null;
+  /** What an empty cell shows, such as X for a don't-care. */
+  blank?: string;
   wrongCells?: Set<string>;
   showIndex?: boolean;
   cellLabel?: (cell: Cell) => string;
   renderCell?: (cell: Cell, value: Bit | null) => ReactNode;
 }
 
-const CELL = 56;
+const CELL = 64;
 
 /** Karnaugh map in the notes' layout: column variables across the top, row variables down the side. */
-export function KMapGrid({ layout, values, onCellClick, selected, groups = [], wrongCells, showIndex, cellLabel, renderCell }: Props) {
+export function KMapGrid({ layout, values, onCellClick, selected, groups = [], focus = null, blank = '', wrongCells, showIndex, cellLabel, renderCell }: Props) {
   const valueAt = (cell: Cell): Bit | null => (typeof values === 'function' ? values(cell) : (values[cellIndex(layout, cell)] ?? null));
   const head = 52;
   const side = 44;
@@ -62,20 +67,20 @@ export function KMapGrid({ layout, values, onCellClick, selected, groups = [], w
                 const v = valueAt(cell);
                 const isSel = selected?.has(key);
                 const isWrong = wrongCells?.has(key);
-                const content = renderCell ? renderCell(cell, v) : v === null ? '' : v;
-                const label = cellLabel?.(cell) ?? `Cell ${layout.colVars.join('')}=${layout.colCodes[c]}, ${layout.rowVars.join('')}=${layout.rowCodes[r]}, value ${v ?? 'empty'}`;
+                const content = renderCell ? renderCell(cell, v) : v === null ? blank : v;
+                const label = cellLabel?.(cell) ?? `Cell ${layout.colVars.join('')}=${layout.colCodes[c]}, ${layout.rowVars.join('')}=${layout.rowCodes[r]}, value ${v ?? (blank ? `${blank} (don’t-care)` : 'empty')}`;
                 const cls = `relative flex items-center justify-center border border-line-strong font-mono text-xl font-semibold transition-colors ${
                   isSel ? 'bg-accent-soft ring-2 ring-inset ring-accent' : v === 1 ? 'bg-hi-soft' : 'bg-surface'
                 } ${isWrong ? 'ring-2 ring-inset ring-bad' : ''}`;
                 return onCellClick ? (
                   <button key={c} role="gridcell" type="button" aria-label={label} aria-selected={isSel} onClick={() => onCellClick(cell)} className={`${cls} hover:bg-surface-2`} style={{ width: CELL, height: CELL }}>
                     {content}
-                    {showIndex && <span className="absolute bottom-0.5 right-1 text-[0.6rem] font-normal text-ink-3">m{cellIndex(layout, cell)}</span>}
+                    {showIndex && <span className="absolute bottom-[13px] right-[11px] text-[0.72rem] font-normal leading-none text-ink-3">{cellIndex(layout, cell)}</span>}
                   </button>
                 ) : (
                   <div key={c} role="gridcell" aria-label={label} className={cls} style={{ width: CELL, height: CELL }}>
                     {content}
-                    {showIndex && <span className="absolute bottom-0.5 right-1 text-[0.6rem] font-normal text-ink-3">m{cellIndex(layout, cell)}</span>}
+                    {showIndex && <span className="absolute bottom-[13px] right-[11px] text-[0.72rem] font-normal leading-none text-ink-3">{cellIndex(layout, cell)}</span>}
                   </div>
                 );
               })}
@@ -92,13 +97,13 @@ export function KMapGrid({ layout, values, onCellClick, selected, groups = [], w
               const w = rect.w * CELL - inset * 2 + (rect.openLeft ? inset + 2 : 0) + (rect.openRight ? inset + 2 : 0);
               const h = rect.h * CELL - inset * 2 + (rect.openTop ? inset + 2 : 0) + (rect.openBottom ? inset + 2 : 0);
               return (
-                <g key={`${gi}-${ri}`}>
-                  <rect x={x} y={y} width={w} height={h} rx={14} fill="none" stroke={color} strokeWidth={3} strokeDasharray={gi % 2 ? '7 4' : undefined} />
+                <g key={`${gi}-${ri}`} opacity={focus === null || focus === gi ? 1 : 0.18}>
+                  <rect x={x} y={y} width={w} height={h} rx={10} fill={color} fillOpacity={focus === gi ? 0.18 : 0} stroke={color} strokeWidth={3} strokeDasharray={gi % 2 ? '7 4' : undefined} />
                   {ri === 0 && (
                     // Group number, so groups can be told apart without relying on colour.
                     <g transform={`translate(${Math.max(x, 0) + 9} ${Math.max(y, 0) + 9})`}>
                       <circle r={8} fill={color} />
-                      <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff" fontFamily="var(--font-mono)">
+                      <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="var(--g-ink)" fontFamily="var(--font-mono)">
                         {gi + 1}
                       </text>
                     </g>

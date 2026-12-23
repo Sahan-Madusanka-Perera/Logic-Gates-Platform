@@ -35,24 +35,63 @@ export class ParseError extends Error {
   }
 }
 
+type GateWord = 'and' | 'or' | 'xor' | 'nand' | 'nor' | 'xnor';
+
 type Token =
   | { t: 'var'; name: string; pos: number }
   | { t: 'const'; value: Bit; pos: number }
-  | { t: 'and' | 'or' | 'xor' | 'not' | 'prime' | 'lparen' | 'rparen'; pos: number };
+  | { t: GateWord | 'not' | 'prime' | 'lparen' | 'rparen' | 'comma'; pos: number };
 
-const AND_CHARS = new Set(['.', '·', '*', '&', '∧', '•', '⋅']);
-const OR_CHARS = new Set(['+', '|', '∨']);
-const XOR_CHARS = new Set(['⊕', '^', '⨁']);
-const NOT_CHARS = new Set(['~', '!', '¬']);
-const PRIME_CHARS = new Set(["'", '’', '′']);
-const WORDS: Record<string, Token['t']> = { AND: 'and', OR: 'or', XOR: 'xor', NOT: 'not' };
+const SYMBOLS: Record<string, Exclude<Token['t'], 'var' | 'const'>> = {};
+const symbols = (t: Exclude<Token['t'], 'var' | 'const'>, chars: string) => {
+  for (const ch of chars) SYMBOLS[ch] = t;
+};
+symbols('and', '.·*&∧•⋅×∙⋀');
+symbols('or', '+|∨⋁＋');
+symbols('xor', '⊕^⨁');
+symbols('xnor', '⊙⨀');
+symbols('nand', '↑⊼');
+symbols('nor', '↓⊽');
+symbols('not', '~!¬');
+// A bar typed over a letter (A̅, Ā) arrives as a combining mark after it, so it reads like a prime.
+symbols('prime', "'’‘′`´ʹ\u0304\u0305\u033f");
+symbols('lparen', '([{');
+symbols('rparen', ')]}');
+symbols('comma', ',');
+
+/** Characters students try that have no meaning here, with what to type instead. */
+const NOT_USED: Record<string, string> = {
+  '-': 'There is no minus in Boolean algebra. For NOT B, type B\'',
+  '−': 'There is no minus in Boolean algebra. For NOT B, type B\'',
+  '/': 'There is no divide in Boolean algebra. For NOT B, type B\'',
+  '=': 'Only one expression fits here, so leave out the "="',
+};
+
+const GATE_WORD = /^(xnor|nand|nor|xor|and|or|not)/i;
+
+/**
+ * Is there a gate word (AND, or, Nand …) at position i? A word counts only when
+ * it is not part of a longer run of letters in the same case, so "A and B" and
+ * "AandB" both read as AND, while the four variables in "BAND" stay variables.
+ */
+function gateWordAt(src: string, i: number): { t: GateWord | 'not'; length: number } | null {
+  const word = GATE_WORD.exec(src.slice(i))?.[0];
+  if (!word) return null;
+  const same = word === word.toUpperCase() ? /[A-Z]/ : word === word.toLowerCase() ? /[a-z]/ : /[A-Za-z]/;
+  const before = src[i - 1] ?? ' ';
+  const after = src[i + word.length] ?? ' ';
+  if (same.test(before) || same.test(after)) return null;
+  return { t: word.toLowerCase() as GateWord | 'not', length: word.length };
+}
 
 export interface ParseOptions {
   /** Multi-letter variable names to recognise, e.g. ["Cin", "Cout"]. */
   variables?: string[];
 }
 
-function tokenize(src: string, options: ParseOptions): Token[] {
+function tokenize(source: string, options: ParseOptions): Token[] {
+  // Split "Ā" into "A" and a combining bar.
+  const src = source.normalize('NFD');
   const tokens: Token[] = [];
   const multi = [...(options.variables ?? [])].sort((a, b) => b.length - a.length);
   let i = 0;
@@ -62,10 +101,10 @@ function tokenize(src: string, options: ParseOptions): Token[] {
       i++;
       continue;
     }
-    const word = /^[A-Za-z]+/.exec(src.slice(i))?.[0];
-    if (word && WORDS[word] && (i + word.length >= src.length || !/[A-Za-z0-9]/.test(src[i + word.length] as string))) {
-      tokens.push({ t: WORDS[word] as 'and', pos: i });
-      i += word.length;
+    const gate = gateWordAt(src, i);
+    if (gate) {
+      tokens.push({ t: gate.t, pos: i });
+      i += gate.length;
       continue;
     }
     const named = multi.find((m) => src.startsWith(m, i));
@@ -88,67 +127,76 @@ function tokenize(src: string, options: ParseOptions): Token[] {
       i++;
       continue;
     }
-    if (AND_CHARS.has(ch)) tokens.push({ t: 'and', pos: i });
-    else if (OR_CHARS.has(ch)) tokens.push({ t: 'or', pos: i });
-    else if (XOR_CHARS.has(ch)) tokens.push({ t: 'xor', pos: i });
-    else if (NOT_CHARS.has(ch)) tokens.push({ t: 'not', pos: i });
-    else if (PRIME_CHARS.has(ch)) tokens.push({ t: 'prime', pos: i });
-    else if (ch === '(' || ch === '[') tokens.push({ t: 'lparen', pos: i });
-    else if (ch === ')' || ch === ']') tokens.push({ t: 'rparen', pos: i });
-    else throw new ParseError(`"${ch}" is not a symbol this lab understands`, i);
+    if (ch === '"' || ch === '″') {
+      tokens.push({ t: 'prime', pos: i }, { t: 'prime', pos: i });
+      i++;
+      continue;
+    }
+    if (src.startsWith('&&', i) || src.startsWith('||', i)) {
+      tokens.push({ t: ch === '&' ? 'and' : 'or', pos: i });
+      i += 2;
+      continue;
+    }
+    const t = SYMBOLS[ch];
+    if (!t) {
+      if (/[2-9]/.test(ch)) throw new ParseError('Only 0 and 1 exist here, so other numbers cannot be used', i);
+      if (/[\u0300-\u036f]/.test(ch)) throw new ParseError('That accent is not a NOT bar. For NOT A, type A\'', Math.max(0, i - 1));
+      throw new ParseError(NOT_USED[ch] ?? `"${ch}" is not a symbol this lab understands`, i);
+    }
+    tokens.push({ t, pos: i });
     i++;
   }
   return tokens;
 }
 
+const POSITIVE: Record<GateWord, BinaryOp> = { and: 'and', nand: 'and', or: 'or', nor: 'or', xor: 'xor', xnor: 'xor' };
+const SHOWN: Record<GateWord, string> = { and: '.', or: '+', xor: '⊕', nand: 'NAND', nor: 'NOR', xnor: 'XNOR' };
+const isInverted = (t: GateWord) => t === 'nand' || t === 'nor' || t === 'xnor';
+
 /**
- * Parse an expression. Precedence (highest first): NOT / prime, AND (dot or
- * juxtaposition), XOR, OR. Accepts A', ~A, !A, ¬A, NOT A; A.B, AB, A*B; A+B; A⊕B, A^B.
+ * Parse an expression. Precedence (highest first): NOT / prime, AND and NAND
+ * (dot or juxtaposition), XOR and XNOR, OR and NOR. Accepts A', ~A, !A, ¬A,
+ * Ā, NOT A; A.B, AB, A*B; A+B; A⊕B, A^B; A NAND B, NAND(A, B, C); any case.
  */
 export function parseExpression(src: string, options: ParseOptions = {}): Expr {
   const tokens = tokenize(src, options);
   if (tokens.length === 0) throw new ParseError('Type an expression first', 0);
   let p = 0;
   const peek = () => tokens[p];
+  const isGateCall = (at: number) => {
+    const tok = tokens[at];
+    return tok !== undefined && tok.t in POSITIVE && tokens[at + 1]?.t === 'lparen';
+  };
   const startsOperand = (tok: Token | undefined) => tok !== undefined && (tok.t === 'var' || tok.t === 'const' || tok.t === 'lparen' || tok.t === 'not');
+  /** After an operator, AND(…) and friends may also start an operand. */
+  const operandNext = () => startsOperand(peek()) || isGateCall(p);
 
-  function parseOr(): Expr {
-    const parts = [parseXor()];
-    while (peek()?.t === 'or') {
-      p++;
-      if (!startsOperand(peek())) throw new ParseError('Something is missing after "+"', peek()?.pos ?? src.length);
-      parts.push(parseXor());
-    }
-    return parts.length === 1 ? (parts[0] as Expr) : { type: 'or', operands: parts };
-  }
-  function parseXor(): Expr {
-    const parts = [parseAnd()];
-    while (peek()?.t === 'xor') {
-      p++;
-      if (!startsOperand(peek())) throw new ParseError('Something is missing after "⊕"', peek()?.pos ?? src.length);
-      parts.push(parseAnd());
-    }
-    return parts.length === 1 ? (parts[0] as Expr) : { type: 'xor', operands: parts };
-  }
-  function parseAnd(): Expr {
-    const parts = [parseUnary()];
+  /** One precedence level: `plain` joins operands, `inverted` joins them and puts a bar over the result. */
+  const level = (next: () => Expr, plain: GateWord, inverted: GateWord, touching = false) => (): Expr => {
+    let parts = [next()];
+    const type = POSITIVE[plain];
     for (;;) {
       const tok = peek();
-      if (tok?.t === 'and') {
+      if (tok?.t === plain || tok?.t === inverted) {
         p++;
-        if (!startsOperand(peek())) throw new ParseError('Something is missing after "."', peek()?.pos ?? src.length);
-        parts.push(parseUnary());
-      } else if (startsOperand(tok)) {
-        parts.push(parseUnary()); // juxtaposition: AB means A.B
+        if (!operandNext()) throw new ParseError(`Something is missing after "${SHOWN[tok.t]}"`, peek()?.pos ?? src.length);
+        parts.push(next());
+        if (tok.t === inverted) parts = [{ type: 'not', operand: { type, operands: parts } }];
+      } else if (touching && startsOperand(tok)) {
+        parts.push(next()); // juxtaposition: AB means A.B
       } else break;
     }
-    return parts.length === 1 ? (parts[0] as Expr) : { type: 'and', operands: parts };
-  }
+    return parts.length === 1 ? (parts[0] as Expr) : { type, operands: parts };
+  };
+  const parseAnd = level(parseUnary, 'and', 'nand', true);
+  const parseXor = level(parseAnd, 'xor', 'xnor');
+  const parseOr = level(parseXor, 'or', 'nor');
+
   function parseUnary(): Expr {
     const tok = peek();
     if (tok?.t === 'not') {
       p++;
-      if (!startsOperand(peek())) throw new ParseError('NOT needs something to invert', peek()?.pos ?? src.length);
+      if (!operandNext()) throw new ParseError('NOT needs something to invert', peek()?.pos ?? src.length);
       return applyPrimes({ type: 'not', operand: parseUnary() });
     }
     return applyPrimes(parsePrimary());
@@ -160,6 +208,10 @@ export function parseExpression(src: string, options: ParseOptions = {}): Expr {
       out = { type: 'not', operand: out };
     }
     return out;
+  }
+  function closeBracket() {
+    if (peek()?.t !== 'rparen') throw new ParseError(peek()?.t === 'comma' ? 'A comma is only used inside a gate, such as NAND(A, B)' : 'A closing bracket ")" is missing', peek()?.pos ?? src.length);
+    p++;
   }
   function parsePrimary(): Expr {
     const tok = peek();
@@ -176,9 +228,22 @@ export function parseExpression(src: string, options: ParseOptions = {}): Expr {
       p++;
       if (peek()?.t === 'rparen') throw new ParseError('Empty brackets', tok.pos);
       const inner = parseOr();
-      if (peek()?.t !== 'rparen') throw new ParseError('A closing bracket ")" is missing', peek()?.pos ?? src.length);
-      p++;
+      closeBracket();
       return { ...inner, paren: true };
+    }
+    if (isGateCall(p)) {
+      // NAND(A, B, C): one gate with its inputs listed.
+      const gate = tok.t as GateWord;
+      p += 2;
+      const operands = [parseOr()];
+      while (peek()?.t === 'comma') {
+        p++;
+        operands.push(parseOr());
+      }
+      closeBracket();
+      if (operands.length < 2) throw new ParseError(`${gate.toUpperCase()}( ) needs at least two inputs, separated by commas`, tok.pos);
+      const inner: Expr = { type: POSITIVE[gate], operands, paren: true };
+      return isInverted(gate) ? { type: 'not', operand: inner } : inner;
     }
     if (tok.t === 'prime') throw new ParseError("A prime (') must come after a variable or bracket", tok.pos);
     if (tok.t === 'rparen') throw new ParseError('There is a ")" without a matching "("', tok.pos);
@@ -187,7 +252,10 @@ export function parseExpression(src: string, options: ParseOptions = {}): Expr {
 
   const expr = parseOr();
   const rest = peek();
-  if (rest) throw new ParseError(rest.t === 'rparen' ? 'There is a ")" without a matching "("' : 'Unexpected symbol', rest.pos);
+  if (rest) {
+    const why = rest.t === 'rparen' ? 'There is a ")" without a matching "("' : rest.t === 'comma' ? 'A comma is only used inside a gate, such as NAND(A, B). Type one expression at a time' : 'Something does not fit here';
+    throw new ParseError(why, rest.pos);
+  }
   return expr;
 }
 

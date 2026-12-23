@@ -22,13 +22,17 @@ export interface KMapLayout {
 /**
  * Layout used in the notes and past papers: for 3 variables AB across the top
  * (00 01 11 10) and C down the side; for 4 variables AB across and CD down;
- * for 2 variables A down the side and B across.
+ * for 2 variables A down the side and B across. Some books turn the map on its
+ * side (`turned`): AB down and CD across. The cells and the answer are the same.
  */
-export function kmapLayout(variables: string[]): KMapLayout {
+export function kmapLayout(variables: string[], turned = false): KMapLayout {
   const n = variables.length;
   if (n < 2 || n > 4) throw new RangeError('K-maps here support 2 to 4 variables');
-  const colVars = n === 2 ? variables.slice(1) : variables.slice(0, 2);
-  const rowVars = n === 2 ? variables.slice(0, 1) : variables.slice(2);
+  const first = variables.slice(0, n === 2 ? 1 : 2);
+  const rest = variables.slice(n === 2 ? 1 : 2);
+  const down = (n === 2) !== turned;
+  const colVars = down ? rest : first;
+  const rowVars = down ? first : rest;
   const rowCodes = grayCodes(rowVars.length);
   const colCodes = grayCodes(colVars.length);
   return { variables, rowVars, colVars, rowCodes, colCodes, rows: rowCodes.length, cols: colCodes.length };

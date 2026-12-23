@@ -55,7 +55,6 @@ export default function DiagnosticPage() {
     const start_ = previous ? moduleById(previous.recommendedStart) : null;
     return (
       <div className="mx-auto max-w-2xl px-4 pb-16 pt-6 sm:px-6 md:pt-10">
-        <p className="eyebrow">Diagnostic</p>
         <h1 className="mt-2 font-display text-3xl sm:text-4xl">Find your starting point</h1>
         <div className="prose-lab mt-4">
           <p>
@@ -160,7 +159,6 @@ export default function DiagnosticPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
       <header className="mb-5 space-y-2">
-        <p className="eyebrow">Diagnostic</p>
         <h1 ref={headingRef} tabIndex={-1} className="font-display text-2xl outline-none">
           Question {index + 1} of {questions.length}
         </h1>

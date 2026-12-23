@@ -336,7 +336,7 @@ export function SimplifyChecker({ start, worked, onComplete, onInteract }: { sta
                   ) : (
                     <p>
                       The solver could not finish this one within its time limit. The simplest form, from the truth table, is <ExprView expr={simplestForm(solutionStart)} />. The{' '}
-                      <Link to="/lab/kmap" className="underline">
+                      <Link to="/kmap" className="underline">
                         K-map lab
                       </Link>{' '}
                       shows how to find it by grouping.

@@ -44,7 +44,7 @@ function Section({ id, title, children, intro }: { id: string; title: string; ch
 function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">{label}</p>
+      <p className="font-semibold text-ink-2">{label}</p>
       <p className="mt-0.5 font-display text-2xl">{value}</p>
       {note && <p className="text-xs text-ink-3">{note}</p>}
     </div>
@@ -189,7 +189,6 @@ export default function ProgressPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-10 px-4 pb-16 pt-6 sm:px-6 md:pt-10">
       <header className="space-y-2">
-        <p className="eyebrow">Progress</p>
         <h1 className="font-display text-3xl sm:text-4xl">Your progress</h1>
         <p className="text-ink-2">Everything here is worked out from your answers on this device. Each level and suggestion says how it was decided.</p>
         {!isStorageAvailable() && (

@@ -260,28 +260,80 @@ function rewritesEverywhere(e: Expr, law: LawName): Expr[] {
 /** Every result of applying `law` once, left to right, somewhere in `e` (exported for tests). */
 export const applyLawOnce = (e: Expr, law: LawName): Expr[] => rewritesEverywhere(canonical(e), law);
 
+/** The top-level terms of a canonical line, seen as an AND or an OR of `type`. */
+const termsAs = (e: Expr, type: NAry): Expr[] => (e.type === type ? (e.operands as Expr[]) : [e]);
+
+/** What is left of each line once the terms they share are crossed off. */
+function unshared(a: Expr[], b: Expr[]): [Expr[], Expr[]] {
+  const pool = new Map<string, Expr[]>();
+  for (const e of b) pool.set(keyOf(e), [...(pool.get(keyOf(e)) ?? []), e]);
+  const onlyA = a.filter((e) => !pool.get(keyOf(e))?.pop());
+  return [onlyA, [...pool.values()].flat()];
+}
+
+/**
+ * The common case, checked first because it is quick: the law is used inside
+ * separate terms of a sum (or product), so each changed term can be matched to
+ * what it became without looking at the rest of the line.
+ */
+function changesTermByTerm(from: Expr, to: Expr, law: LawName): boolean {
+  const a = canonical(from);
+  const b = canonical(to);
+  for (const type of ['or', 'and'] as const) {
+    if (a.type !== type && b.type !== type) continue;
+    const [before, after] = unshared(termsAs(a, type), termsAs(b, type));
+    if (before.length === 0) continue;
+    let left = after;
+    const matched = before.every((term) =>
+      rewritesEverywhere(term, law).some((r) => {
+        const parts = termsAs(canonical(r), type);
+        const [missing, rest] = unshared(parts, left);
+        if (missing.length > 0) return false;
+        left = rest;
+        return true;
+      }),
+    );
+    if (matched && left.length === 0) return true;
+  }
+  return false;
+}
+
+/** The most work one search may do, counted in variables read. Keeps long lines quick and light on memory. */
+const MAX_WORK = 150_000;
+
 /** Can `to` be reached from `from` by applying `law` (left to right) in up to `maxApplications` places? */
-function reaches(from: Expr, to: Expr, law: LawName, maxApplications = 8, maxStates = 3000): boolean {
+function reaches(from: Expr, to: Expr, law: LawName, maxApplications = 8): boolean {
   const target = keyOf(canonical(to));
   // The distributive law never removes variables, so a line already longer than the target is a dead end.
   const tooLong = law === 'Distributive law' ? literalCount(to) : Infinity;
   const start = canonical(from);
+  const goal = canonical(to);
   const seen = new Set([keyOf(start)]);
+  /** How many terms still differ: lines nearer the target are tried first. */
+  const distance = (e: Expr) => {
+    const type: NAry = e.type === 'and' || e.type === 'or' ? e.type : goal.type === 'and' ? 'and' : 'or';
+    const [x, y] = unshared(termsAs(e, type), termsAs(goal, type));
+    return x.length + y.length;
+  };
+  let work = 0;
   let frontier = [start];
   for (let depth = 0; depth < maxApplications && frontier.length > 0; depth++) {
-    const next: Expr[] = [];
+    const next: { e: Expr; d: number }[] = [];
     for (const e of frontier) {
       for (const r of rewritesEverywhere(e, law)) {
+        work += literalCount(r) + 1;
+        if (work > MAX_WORK) return false;
+        if (literalCount(r) > tooLong) continue;
         const c = canonical(r);
         const k = keyOf(c);
         if (k === target) return true;
-        if (seen.has(k) || literalCount(c) > tooLong) continue;
+        if (seen.has(k)) continue;
         seen.add(k);
-        if (seen.size > maxStates) return false;
-        next.push(c);
+        next.push({ e: c, d: distance(c) });
       }
     }
-    frontier = next;
+    // A wide frontier is trimmed to its most promising lines.
+    frontier = next.sort((x, y) => x.d - y.d).slice(0, 200).map((n) => n.e);
   }
   return false;
 }
@@ -301,7 +353,7 @@ export function stepUsesLaw(previous: Expr, next: Expr, law: LawName): boolean {
   if (law === 'Commutative law' || law === 'Associative law') return false;
   // The distributive law only moves and copies literals, so it cannot add or remove one.
   if (law === 'Distributive law' && !sameSet(literalsOf(previous), literalsOf(next))) return false;
-  return reaches(previous, next, law) || reaches(next, previous, law);
+  return changesTermByTerm(previous, next, law) || changesTermByTerm(next, previous, law) || reaches(previous, next, law) || reaches(next, previous, law);
 }
 
 export type StepCheck =

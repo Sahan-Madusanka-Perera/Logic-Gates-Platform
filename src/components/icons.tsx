@@ -186,15 +186,27 @@ export const IconUpload = (p: P) => (
   </Svg>
 );
 
-/** Brand mark: an AND gate whose output is lit. */
-export function LogoMark({ size = 30 }: { size?: number }) {
+export const IconSolve = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />
+    <path d="M14 7l3 3M13 20h7" />
+  </Svg>
+);
+
+export const IconKMap = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 4h16v16H4zM4 12h16M12 4v16" />
+    <rect x="6.2" y="6.2" width="11.6" height="3.8" rx="1.9" />
+  </Svg>
+);
+
+/** Brand mark: an AND gate whose output is lit, on an exercise-book cover. */
+export function LogoMark({ size = 32 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="0" y="0" width="32" height="32" rx="8" fill="var(--ink)" />
-      <path d="M8 8h7.5a8 8 0 0 1 0 16H8z" fill="none" stroke="var(--paper)" strokeWidth="2.2" />
-      <path d="M4 12.5h4M4 19.5h4" stroke="var(--paper)" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M23.5 16h3" stroke="var(--hi)" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="27.5" cy="16" r="2.2" fill="var(--hi)" />
+      <rect width="32" height="32" rx="5" fill="var(--hi)" />
+      <path d="M9 8h6a8 8 0 0 1 0 16H9z" fill="#14214a" />
+      <path d="M4 12.5h5M4 19.5h5M23 16h5" stroke="#14214a" strokeWidth="2.6" />
     </svg>
   );
 }

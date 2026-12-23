@@ -108,7 +108,6 @@ function Setup({ onStart, saved, onResume, onDiscard }: { onStart: (count: numbe
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 md:pt-10">
       <header className="mb-6 space-y-2">
-        <p className="eyebrow">Mock exam</p>
         <h1 className="font-display text-3xl sm:text-4xl">Practice paper</h1>
         <p className="text-ink-2">
           Original questions in an exam style, from easier to harder. They are <strong>not</strong> real past-paper questions. There are no hints or solutions until you submit; then you can review every answer.
