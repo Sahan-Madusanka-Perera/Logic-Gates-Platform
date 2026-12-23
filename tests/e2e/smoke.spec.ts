@@ -21,6 +21,14 @@ test.describe('every page loads', () => {
     }
   });
 
+  test('the footer credits the maker', async ({ page }) => {
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toContainText('Sahan Perera');
+    await expect(footer.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/Sahan-Madusanka-Perera');
+    await expect(footer.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/sahan._perera/');
+  });
+
   test('old addresses still work', async ({ page }) => {
     await page.goto('/lab/expression');
     await expect(page).toHaveURL(/\/solve$/);

@@ -36,7 +36,7 @@ once.
 | `tests/integration/lessons.test.ts` | 15 | One lesson per module, quiz ids exist, expressions parse, preset circuits evaluate, IC pinouts |
 | `tests/integration/assessment-flow.test.ts` | 11 | Practice session URLs and fallbacks, every mode/topic/level/mistake produces questions, grading without hints, diagnostic starting point, paper topic filters, "simplify fully" questions reject answers padded with a constant |
 
-### End to end (Playwright): 90 tests × 2 projects = 180 runs
+### End to end (Playwright): 91 tests × 2 projects = 182 runs
 
 Projects: **desktop** (Chrome, 1366×860) and **mobile** (Pixel 7). Every test fails if the page logs
 a console error or throws.
