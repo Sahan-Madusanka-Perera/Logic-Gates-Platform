@@ -223,6 +223,24 @@ export function Layout({ children }: { children?: ReactNode }) {
               {label}
             </Link>
           ))}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 lg:ml-auto">
+            <span className="basis-full sm:basis-auto">
+              Made with{' '}
+              <span role="img" aria-label="love">
+                ❤️
+              </span>{' '}
+              by <strong className="text-ink">Sahan Perera</strong>
+            </span>
+            {[
+              ['https://github.com/Sahan-Madusanka-Perera', 'GitHub'],
+              ['https://www.instagram.com/sahan._perera/', 'Instagram'],
+            ].map(([href, label]) => (
+              <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center underline underline-offset-4">
+                {label}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ))}
+          </p>
         </div>
       </footer>
 
