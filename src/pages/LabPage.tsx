@@ -1,17 +1,14 @@
 import { lazy, Suspense, useState } from 'react';
-import { NavLink, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
+import { useTitle } from '@/app/useTitle';
 import { CircuitExplorer } from '@/components/circuits/CircuitExplorer';
 import { PRESET_CIRCUITS } from '@/content/circuits';
 
 const CircuitBuilder = lazy(() => import('@/components/builder/CircuitBuilder'));
-const ExpressionLab = lazy(() => import('@/components/lab/ExpressionLab'));
-const KMapLab = lazy(() => import('@/components/kmap/KMapLab'));
 
 const TOOLS = [
-  { id: undefined, to: '/lab', label: 'Circuit explorer', blurb: 'Ready-made circuits to toggle and step through.' },
-  { id: 'builder', to: '/lab/builder', label: 'Build a circuit', blurb: 'Place gates, wire them and test them.' },
-  { id: 'expression', to: '/lab/expression', label: 'Expression lab', blurb: 'Type an expression: get its table, circuit and simplest form.' },
-  { id: 'kmap', to: '/lab/kmap', label: 'K-map lab', blurb: 'Group cells on a Karnaugh map with live rule checks.' },
+  { id: undefined, to: '/lab', label: 'Ready-made circuits' },
+  { id: 'builder', to: '/lab/builder', label: 'Build your own' },
 ];
 
 function Explorer() {
@@ -37,10 +34,10 @@ function Explorer() {
               <button
                 onClick={() => setPresetId(p.id)}
                 aria-current={p.id === presetId}
-                className={`w-full rounded-lg px-3 py-2.5 text-left transition-colors ${p.id === presetId ? 'bg-ink text-paper' : 'hover:bg-surface-2'}`}
+                className={`w-full rounded-lg px-3 py-2.5 text-left transition-colors ${p.id === presetId ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
               >
-                <div className="text-sm font-semibold">{p.title}</div>
-                <div className={`text-xs ${p.id === presetId ? 'text-paper/75' : 'text-ink-3'}`}>{p.blurb}</div>
+                <div className="font-semibold">{p.title}</div>
+                <div className={`${p.id === presetId ? 'text-ink-2' : 'text-ink-3'}`}>{p.blurb}</div>
               </button>
             </li>
           ))}
@@ -56,38 +53,23 @@ function Explorer() {
 
 export default function LabPage() {
   const { tool } = useParams();
+  useTitle('Circuits');
   const active = TOOLS.find((t) => t.id === tool) ?? TOOLS[0];
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 md:py-10">
-      <div className="mb-6 max-w-3xl">
-        <div className="eyebrow">Circuit Lab</div>
-        <h1 className="mt-1 text-3xl md:text-4xl">A bench for experimenting</h1>
-        <p className="mt-2 text-ink-2">Everything here runs on the same tested logic engine as the lessons and questions, so the diagram, the truth table and the answer checker always agree.</p>
-        {active && <p className="mt-1 text-sm text-ink-3">{active.blurb}</p>}
-      </div>
-      <nav aria-label="Lab tools" className="table-scroll -mx-4 mb-6 px-4">
-        <ul className="flex min-w-max gap-2">
-          {TOOLS.map((t) => (
-            <li key={t.to}>
-              <NavLink
-                to={t.to}
-                end
-                className={() =>
-                  `block rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${t === active ? 'border-ink bg-ink text-paper' : 'border-line-strong bg-surface hover:bg-surface-2'}`
-                }
-              >
-                {t.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <h1 className="text-4xl sm:text-5xl">Circuits</h1>
+      <p className="mt-2 max-w-[62ch] text-lg text-ink-2">
+        {active?.id === 'builder' ? 'Add gates, join the wires, then switch the inputs to test it.' : 'Pick a circuit from the syllabus. Switch the inputs and watch the 0s and 1s move through the gates.'}
+      </p>
+      <nav aria-label="Circuit tools" className="tabs my-6 max-w-md">
+        {TOOLS.map((t) => (
+          <Link key={t.to} to={t.to} aria-current={t === active ? 'page' : undefined} className="tab flex items-center justify-center text-center">
+            {t.label}
+          </Link>
+        ))}
       </nav>
       {active?.id === undefined && <Explorer />}
-      <Suspense fallback={<p className="py-10 text-center text-ink-2">Loading the tool…</p>}>
-        {active?.id === 'builder' && <CircuitBuilder />}
-        {active?.id === 'expression' && <ExpressionLab />}
-        {active?.id === 'kmap' && <KMapLab />}
-      </Suspense>
+      <Suspense fallback={<p className="py-10 text-center text-ink-2">Loading…</p>}>{active?.id === 'builder' && <CircuitBuilder />}</Suspense>
     </div>
   );
 }

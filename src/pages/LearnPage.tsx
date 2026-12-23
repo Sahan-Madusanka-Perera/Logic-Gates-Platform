@@ -16,9 +16,16 @@ export default function LearnPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6 md:pt-10">
       <header className="mb-8 space-y-2">
-        <p className="eyebrow">Learning path</p>
-        <h1 className="font-display text-3xl sm:text-4xl">Fourteen lessons, in order</h1>
-        <p className="text-ink-2">Each lesson builds on the one before. You can open any lesson at any time — nothing is locked.</p>
+        <h1 className="text-4xl sm:text-5xl">Learn</h1>
+        <p className="text-ink-2">14 lessons, in order. Each one builds on the one before, and nothing is locked.</p>
+        <p className="flex flex-wrap gap-x-6 gap-y-1 font-semibold">
+          <Link to="/start" className="text-accent underline underline-offset-2">
+            Never studied ICT? Start from zero
+          </Link>
+          <Link to="/laws" className="text-accent underline underline-offset-2">
+            All the laws on one page
+          </Link>
+        </p>
         {!progress.diagnostic && (
           <p className="text-sm">
             Already know some of this?{' '}

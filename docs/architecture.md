@@ -34,11 +34,22 @@ src/
     lawSolver.ts      Solves a simplification one law per line, with a plain-words note and a hint
                       for each line: a best-first search over single-law moves, then the
                       standard-form method (expand to minterms, combine pairs) when that fails.
-                      Every line it shows is accepted by laws.ts
+                      Every line it shows is accepted by laws.ts. waysToSolve() finds several
+                      ways to the same answer; prove() turns one side of an equation into the
+                      other, or gives a row where they differ
+    reader.ts         Reads whatever a student types: expression, equation to prove, Σm/ΠM lists
+                      (with d()), an output column, words around the question
+    kmapSolve.ts      Solves a K-map: forced groups first, don't-cares, every equally simple answer
+    universal.ts      NAND-only and NOR-only forms with the lines that lead to them
+    tutor.ts          The plain-English reason for each step and each K-map group
     kmap.ts           Gray-code layouts, group rule checks (notes' rules 1–9), cover analysis
     sequential.ts     NOR / NAND / OR-AND latches
     switches.ts       Switch-and-bulb circuits
     explain.ts        Plain-language reasons for gate outputs and steps
+  lib/solver/       worker.ts runs the solver in a Web Worker so typing never freezes; client.ts
+                    talks to it, and falls back to the page itself where workers are missing.
+                    tutorWays() prefers a short route to SOP/POS over a very long one to a form
+                    with slightly fewer letters
   lib/assessment/   Questions: types, marking (check.ts), hints and worked solutions (solve.ts),
                     drafts, grading without hints (grade.ts), practice sessions (sessions.ts),
                     builder challenge checking (buildCheck.ts)
@@ -59,16 +70,29 @@ lib/logic`. `lib/logic` imports nothing from the rest of the app.
 
 | Path | Screen |
 |------|--------|
-| `/` | Home: a working gate, progress, explained recommendations, learning path |
+| `/` | Home: question box, three starting points (or progress), lessons, tools |
+| `/start` | Start from zero: 0/1, the basic gates in everyday stories, a first truth table, glossary |
+| `/solve?q=…` | Solver: answer, steps, K-map, truth table, circuit (also NAND/NOR only), proofs, practice checker |
+| `/kmap` | K-map: fill by tapping or typing, solved groups with reasons, or group it yourself |
+| `/laws` | The nine laws in words and symbols, each proved by truth table |
 | `/learn`, `/learn/:moduleId` | Learning path and the 14 lessons (each with a confidence check and mastery check) |
-| `/lab`, `/lab/builder`, `/lab/expression`, `/lab/kmap` | Circuit explorer (step mode), circuit builder, expression lab, K-map lab |
+| `/lab`, `/lab/builder` | Ready-made circuits (step mode), circuit builder. `/lab/expression` and `/lab/kmap` redirect to `/solve` and `/kmap` |
 | `/practice`, `/practice/session?…` | Practice hub; sessions by `mode` (rapid, mixed, detective, level), `module` or `misconception` |
 | `/exam` | Timed or untimed practice paper with navigator, flags, review |
 | `/diagnostic` | 12-question placement quiz without hints |
 | `/progress` | Stats, mastery, confidence vs results, badges, papers, settings, export/import/reset |
 | `/about` | Sources, originality, privacy, offline use, accessibility, limitations |
 
-Pages are lazy-loaded, and the lab tools are lazy-loaded inside the lab page.
+Pages are lazy-loaded.
+
+## Design
+
+The look is an exercise book: white and pale blue pages, blue pen for actions, a red margin line
+beside working, and a yellow highlighter for what changed and for logic 1. The dark theme is a
+blackboard. Tokens are in `src/index.css`. Use rules and white space before boxes, one small corner
+radius, no shadows, and sentence case. Interface text is Atkinson Hyperlegible; expressions are STIX
+Two Text. `scripts/plain-zero.py` replaces the slashed 0 in the interface fonts, because beginners
+read it as another symbol. Write for a student who has never studied ICT.
 
 ## State and storage
 

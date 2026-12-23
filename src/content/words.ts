@@ -1,0 +1,20 @@
+/** Words the unit uses, in plain English. `lesson` is where the word is taught. */
+export const WORDS: { word: string; means: string; lesson: string }[] = [
+  { word: 'Bit', means: 'One 0 or one 1. The smallest piece of information.', lesson: 'foundations' },
+  { word: 'Input', means: 'What goes in. We name inputs with letters: A, B, C.', lesson: 'foundations' },
+  { word: 'Output', means: 'What comes out. Often called F.', lesson: 'foundations' },
+  { word: 'Logic gate', means: 'A small electronic part that takes 0s and 1s in and gives one 0 or 1 out, by a fixed rule.', lesson: 'foundations' },
+  { word: 'Truth table', means: 'A table with every possible set of inputs and the output for each one.', lesson: 'foundations' },
+  { word: 'ICN', means: 'Input combination number: the row number in the truth table, counted from 1.', lesson: 'foundations' },
+  { word: 'Boolean expression', means: 'A formula made of letters, NOT, AND and OR. Named after George Boole.', lesson: 'basic-gates' },
+  { word: 'Complement', means: 'The opposite. The complement of A is NOT A, written with a bar on top.', lesson: 'basic-gates' },
+  { word: 'Universal gate', means: 'A gate that can build all the others: NAND or NOR.', lesson: 'universal-gates' },
+  { word: 'Simplify', means: 'Write the same thing with fewer letters and gates. The output stays the same on every row.', lesson: 'boolean-laws' },
+  { word: 'SOP', means: 'Sum of products: ANDs joined by OR, such as A.B + C.', lesson: 'sop-pos' },
+  { word: 'POS', means: 'Product of sums: brackets of ORs joined by AND, such as (A + B).C.', lesson: 'sop-pos' },
+  { word: 'Minterm', means: 'An AND term that is 1 on exactly one row. Numbered from 0.', lesson: 'sop-pos' },
+  { word: 'Maxterm', means: 'An OR bracket that is 0 on exactly one row. Numbered from 0.', lesson: 'sop-pos' },
+  { word: 'K-map', means: 'Karnaugh map: the truth table drawn as a grid, so you can simplify by drawing rings.', lesson: 'karnaugh-maps' },
+  { word: 'Latch', means: 'Two gates joined in a loop so that they remember one bit.', lesson: 'storing-bits' },
+  { word: 'IC', means: 'Integrated circuit: a chip with many gates inside.', lesson: 'integrated-circuits' },
+];

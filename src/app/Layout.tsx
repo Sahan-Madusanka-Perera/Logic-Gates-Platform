@@ -1,16 +1,31 @@
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { IconExam, IconLab, IconLearn, IconMoon, IconOffline, IconPractice, IconProgress, IconSun, LogoMark } from '@/components/icons';
+import { Link, Outlet, useLocation } from 'react-router';
+import { IconExam, IconKMap, IconLab, IconLearn, IconMoon, IconOffline, IconPractice, IconProgress, IconSolve, IconSun, LogoMark } from '@/components/icons';
 import { badgeById } from '@/lib/progress/badges';
 import { subscribe, takeFreshBadges, updateSettings, useProgress } from '@/lib/progress/store';
 
-const NAV = [
-  { to: '/learn', label: 'Learn', icon: IconLearn },
-  { to: '/lab', label: 'Circuit Lab', short: 'Lab', icon: IconLab },
-  { to: '/practice', label: 'Practice', icon: IconPractice },
-  { to: '/exam', label: 'Exam Practice', short: 'Exam', icon: IconExam },
-  { to: '/progress', label: 'My Progress', short: 'Progress', icon: IconProgress },
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof IconLearn;
+  /** Also shown as current on these paths. */
+  also?: string[];
+}
+
+const NAV: NavItem[] = [
+  { to: '/learn', label: 'Learn', icon: IconLearn, also: ['/start', '/laws'] },
+  { to: '/solve', label: 'Solver', icon: IconSolve },
+  { to: '/kmap', label: 'K-map', icon: IconKMap },
+  { to: '/lab', label: 'Circuits', icon: IconLab },
+  { to: '/practice', label: 'Practice', icon: IconPractice, also: ['/diagnostic'] },
+  { to: '/exam', label: 'Exam', icon: IconExam },
+  { to: '/progress', label: 'Progress', icon: IconProgress },
 ];
+
+/** On a phone, five fit. Exam and Progress are in the bar at the top of Practice. */
+const PHONE = NAV.slice(0, 5).map((n) => (n.to === '/practice' ? { ...n, also: ['/diagnostic', '/exam', '/progress'] } : n));
+
+const isCurrent = (n: NavItem, path: string) => [n.to, ...(n.also ?? [])].some((p) => path === p || path.startsWith(`${p}/`));
 
 function useResolvedTheme(): 'light' | 'dark' {
   const { theme, motion } = useProgress().settings;
@@ -26,7 +41,7 @@ function useResolvedTheme(): 'light' | 'dark' {
     document.documentElement.dataset.theme = resolved;
     if (motion === 'system') delete document.documentElement.dataset.motion;
     else document.documentElement.dataset.motion = motion;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0d1015' : '#f4f2eb');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#0a1311' : '#14214a');
   }, [resolved, motion]);
   return resolved;
 }
@@ -146,30 +161,31 @@ export function Layout({ children }: { children?: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:shadow-card">
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur supports-[backdrop-filter]:bg-paper/80">
+      <header className="no-print sticky top-0 z-40 bg-cover text-cover-ink">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 md:h-16">
-          <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Logic Gates Learning Lab — home">
+          <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Logic Gates Learning Lab, home">
             <LogoMark />
-            <span className="font-display text-[1.05rem] font-semibold leading-tight tracking-tight">
-              Logic Gates <span className="text-ink-3">Learning Lab</span>
-            </span>
+            <span className="text-lg font-bold leading-tight tracking-tight">Logic Gates</span>
           </Link>
-          <nav aria-label="Main" className="ml-auto hidden items-center gap-1 md:flex">
-            {NAV.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${isActive ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'}`
-                }
-              >
-                {n.label}
-              </NavLink>
-            ))}
+          <nav aria-label="Main" className="ml-auto hidden h-full items-stretch md:flex">
+            {NAV.map((n) => {
+              const current = isCurrent(n, pathname);
+              return (
+                <Link
+                  key={n.to}
+                  to={n.to}
+                  aria-current={current ? 'page' : undefined}
+                  className={`flex items-center border-b-4 px-2.5 pt-1 font-semibold lg:px-3.5 ${current ? 'border-hi text-cover-ink' : 'border-transparent text-cover-ink-2 hover:text-cover-ink'}`}
+                >
+                  {n.label}
+                </Link>
+              );
+            })}
           </nav>
           <button
+            type="button"
             onClick={toggleTheme}
-            className="btn btn-ghost ml-auto h-10 min-h-10 w-10 px-0 md:ml-1"
+            className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10 md:ml-1"
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             title={settings.theme === 'system' ? 'Following your device theme' : undefined}
           >
@@ -177,13 +193,13 @@ export function Layout({ children }: { children?: ReactNode }) {
           </button>
         </div>
         {!online && (
-          <div className="flex items-center justify-center gap-2 bg-ink px-4 py-1.5 text-center text-xs font-semibold text-paper" role="status">
-            <IconOffline size={16} /> You are offline. Lessons, simulators and practice still work; progress is saved on this device.
+          <div className="flex items-center justify-center gap-2 bg-hi px-4 py-1.5 text-center text-sm font-semibold text-[#1d1400]" role="status">
+            <IconOffline size={16} /> You are offline. Everything here still works.
           </div>
         )}
         {update.ready && (
           <div className="flex items-center justify-center gap-3 bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink" role="status">
-            A new version of the lab is ready.
+            A new version is ready.
             <button className="rounded-md bg-accent-ink/15 px-2 py-0.5 underline" onClick={update.apply}>
               Reload now
             </button>
@@ -191,43 +207,42 @@ export function Layout({ children }: { children?: ReactNode }) {
         )}
       </header>
 
-      <main id="main" className="flex-1 pb-24 md:pb-10">
+      <main id="main" className="flex-1 pb-10">
         <Suspense fallback={<PageLoading />}>{children ?? <Outlet />}</Suspense>
       </main>
 
-      <footer className="no-print hidden border-t border-line py-6 text-sm text-ink-3 md:block">
+      <footer className="no-print border-t border-line pb-24 pt-6 text-ink-2 md:pb-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4">
-          <span>Free for every student. No account, no ads, no tracking.</span>
-          <Link to="/about" className="underline-offset-4 hover:underline">
-            About, sources &amp; privacy
-          </Link>
-          <Link to="/diagnostic" className="underline-offset-4 hover:underline">
-            Diagnostic quiz
-          </Link>
+          <span>Free for every student. No account and no ads.</span>
+          {[
+            ['/start', 'Start from zero'],
+            ['/laws', 'The laws'],
+            ['/about', 'About, sources & privacy'],
+          ].map(([to, label]) => (
+            <Link key={to} to={to as string} className="inline-flex min-h-9 items-center underline underline-offset-4">
+              {label}
+            </Link>
+          ))}
         </div>
       </footer>
 
-      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line-strong bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         <ul className="grid grid-cols-5">
-          {NAV.map((n) => (
-            <li key={n.to}>
-              <NavLink
-                to={n.to}
-                className={({ isActive }) =>
-                  `flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold ${isActive ? 'text-accent' : 'text-ink-3'}`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span className={`flex h-7 w-12 items-center justify-center rounded-full ${isActive ? 'bg-accent-soft' : ''}`}>
-                      <n.icon size={20} />
-                    </span>
-                    {n.short ?? n.label}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
+          {PHONE.map((n) => {
+            const current = isCurrent(n, pathname);
+            return (
+              <li key={n.to}>
+                <Link
+                  to={n.to}
+                  aria-current={current ? 'page' : undefined}
+                  className={`flex h-16 flex-col items-center justify-center gap-1 border-t-4 text-sm font-semibold ${current ? 'border-accent text-accent' : 'border-transparent text-ink-2'}`}
+                >
+                  <n.icon size={22} />
+                  {n.label}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </nav>
       <BadgeToasts />

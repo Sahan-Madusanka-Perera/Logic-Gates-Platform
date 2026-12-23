@@ -6,6 +6,7 @@ import { ConfidenceCheck, MasteryCheck } from '@/components/lesson/MasteryCheck'
 import { RichInline, RichText } from '@/components/RichText';
 import { MODULE_IDS, type ModuleId, moduleById, nextModule, objectivesOf, previousModule, STATUS_LABEL } from '@/content/curriculum';
 import { activityIds, lessonFor } from '@/content/lessons';
+import { PLAIN } from '@/content/plain';
 import { markLessonComplete, recordLessonOpened, useProgress } from '@/lib/progress/store';
 import NotFoundPage from './NotFoundPage';
 
@@ -61,7 +62,13 @@ export default function LessonPage() {
               Lesson {mod.number} of {MODULE_IDS.length} · {mod.stage}
             </p>
             <h1 className="font-display text-3xl leading-tight sm:text-4xl">{mod.title}</h1>
-            <RichText text={lesson.intro} className="text-lg text-ink-2" multi={lesson.multi} />
+            <div className="max-w-[68ch] space-y-2 border-l-4 border-hi pl-4">
+              <p className="text-lg">
+                <strong>In everyday words.</strong> {PLAIN[id].idea}
+              </p>
+              <p className="text-ink-2">{PLAIN[id].before}</p>
+            </div>
+            <RichText text={lesson.intro} className="max-w-[68ch]" multi={lesson.multi} />
             <div className="flex flex-wrap gap-2 text-sm">
               <span className="chip">About {mod.minutes} min</span>
               <span className="chip">Source: notes {mod.source.replace(/^N /, '')}</span>
@@ -156,7 +163,7 @@ export default function LessonPage() {
 
         <aside className="hidden lg:block">
           <nav className="sticky top-24 space-y-1 text-sm" aria-label="On this page">
-            <p className="eyebrow mb-2">On this page</p>
+            <p className="mb-2 font-semibold">On this page</p>
             {lesson.sections.map((s, i) => (
               <a key={s.id} href={`#${s.id}`} className="block rounded-md px-2 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">
                 {i + 1}. {s.title}

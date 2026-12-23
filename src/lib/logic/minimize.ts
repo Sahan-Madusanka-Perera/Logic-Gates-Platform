@@ -17,90 +17,92 @@ function popcount(x: number): number {
   return n;
 }
 
-/** Prime implicants of the on-set (Quine–McCluskey). */
-export function primeImplicants(onSet: number[], nVars: number): Implicant[] {
+/** Prime implicants of the on-set, optionally using don't-care rows to make them larger (Quine–McCluskey). */
+export function primeImplicants(onSet: readonly number[], dontCares: readonly number[] = []): Implicant[] {
   if (onSet.length === 0) return [];
-  let current: Implicant[] = [...new Set(onSet)].sort((a, b) => a - b).map((m) => ({ value: m, mask: 0, covers: [m] }));
+  const rows = [...new Set([...onSet, ...dontCares])].sort((a, b) => a - b);
+  let current: Implicant[] = rows.map((m) => ({ value: m, mask: 0, covers: [m] }));
   const primes: Implicant[] = [];
   const key = (i: Implicant) => `${i.mask}:${i.value}`;
   while (current.length > 0) {
     const used = new Set<string>();
     const next = new Map<string, Implicant>();
-    for (let i = 0; i < current.length; i++) {
-      for (let j = i + 1; j < current.length; j++) {
-        const a = current[i] as Implicant;
-        const b = current[j] as Implicant;
-        if (a.mask !== b.mask) continue;
-        const diff = a.value ^ b.value;
-        if (popcount(diff) !== 1) continue;
-        const merged: Implicant = {
-          value: a.value & ~diff,
-          mask: a.mask | diff,
-          covers: [...new Set([...a.covers, ...b.covers])].sort((x, y) => x - y),
-        };
+    const byKey = new Map(current.map((i) => [key(i), i]));
+    for (const a of current) {
+      // The partner differs in one bit that `a` fixes at 0.
+      for (let bit = 1; bit <= (rows[rows.length - 1] as number); bit <<= 1) {
+        if (a.mask & bit || a.value & bit) continue;
+        const b = byKey.get(`${a.mask}:${a.value | bit}`);
+        if (!b) continue;
         used.add(key(a));
         used.add(key(b));
+        const merged = { value: a.value, mask: a.mask | bit, covers: [...new Set([...a.covers, ...b.covers])].sort((x, y) => x - y) };
         next.set(key(merged), merged);
       }
     }
-    for (const imp of current) if (!used.has(key(imp)) && !primes.some((p) => key(p) === key(imp))) primes.push(imp);
+    for (const imp of current) if (!used.has(key(imp))) primes.push(imp);
     current = [...next.values()];
   }
-  void nVars;
-  return primes;
+  // A group made only of don't-cares covers nothing that is needed.
+  const needed = new Set(onSet);
+  return primes.filter((p) => p.covers.some((m) => needed.has(m)));
 }
 
-function implicantLiterals(imp: Implicant, nVars: number): number {
+export function implicantLiterals(imp: Implicant, nVars: number): number {
   return nVars - popcount(imp.mask);
 }
 
 /**
- * Exact minimum cover: fewest terms, then fewest literals. Uses essential prime
- * implicants then exhaustive search over the rest (fine for ≤ 6 variables).
+ * Every exact minimum cover (fewest terms, then fewest literals), at most
+ * `limit` of them. Some maps have several equally short answers, and an exam
+ * answer may be any of them. The first is the one shown by default.
  */
-export function minimumCover(onSet: number[], nVars: number): Implicant[] {
-  const primes = primeImplicants(onSet, nVars);
+export function allMinimumCovers(onSet: readonly number[], nVars: number, dontCares: readonly number[] = [], limit = 24): Implicant[][] {
   const target = [...new Set(onSet)];
-  if (target.length === 0) return [];
-  // Essential primes.
-  const chosen: Implicant[] = [];
-  for (const m of target) {
-    const covering = primes.filter((p) => p.covers.includes(m));
-    if (covering.length === 1 && !chosen.includes(covering[0] as Implicant)) chosen.push(covering[0] as Implicant);
-  }
-  const coveredBy = (set: Implicant[]) => new Set(set.flatMap((p) => p.covers));
-  const remaining = () => target.filter((m) => !coveredBy(chosen).has(m));
-  if (remaining().length === 0) return sortImplicants(chosen, nVars);
+  if (target.length === 0) return [[]];
+  const primes = primeImplicants(onSet, dontCares);
+  const covering = new Map(target.map((m) => [m, primes.filter((p) => p.covers.includes(m))]));
+  const essential = new Set<Implicant>();
+  for (const list of covering.values()) if (list.length === 1) essential.add(list[0] as Implicant);
+  const done = new Set([...essential].flatMap((p) => p.covers));
+  const need = target.filter((m) => !done.has(m));
 
-  const candidates = primes.filter((p) => !chosen.includes(p));
-  let best: Implicant[] | null = null;
-  const cost = (set: Implicant[]) => [set.length, set.reduce((s, p) => s + implicantLiterals(p, nVars), 0)] as const;
-  const better = (a: Implicant[], b: Implicant[] | null) => {
-    if (!b) return true;
-    const [ta, la] = cost(a);
-    const [tb, lb] = cost(b);
-    return ta < tb || (ta === tb && la < lb);
-  };
-  const need = remaining();
-  const search = (start: number, picked: Implicant[]) => {
-    const covered = coveredBy(picked);
-    if (need.every((m) => covered.has(m))) {
-      if (better(picked, best)) best = [...picked];
+  let bestTerms = Infinity;
+  let bestLits = Infinity;
+  let found: Implicant[][] = [];
+  const seen = new Set<string>();
+  const search = (picked: Implicant[], covered: Set<number>, lits: number) => {
+    // Once the list is full, only a strictly better cover is worth finding.
+    const full = found.length >= limit;
+    if (picked.length > bestTerms || (picked.length === bestTerms && (lits > bestLits || (full && lits === bestLits)))) return;
+    // Branch on the uncovered row with the fewest choices, to keep the search small.
+    let first: number | null = null;
+    for (const m of need) if (!covered.has(m) && (first === null || (covering.get(m) as Implicant[]).length < (covering.get(first) as Implicant[]).length)) first = m;
+    if (first === null) {
+      if (picked.length < bestTerms || lits < bestLits) {
+        bestTerms = picked.length;
+        bestLits = lits;
+        found = [];
+        seen.clear();
+      }
+      const k = picked.map((p) => `${p.mask}:${p.value}`).sort().join('|');
+      if (!seen.has(k) && found.length < limit) {
+        seen.add(k);
+        found.push([...picked]);
+      }
       return;
     }
-    if (best && picked.length >= (best as Implicant[]).length) return;
-    // Branch on the first uncovered minterm to keep the search small.
-    const first = need.find((m) => !covered.has(m)) as number;
-    for (let i = start; i < candidates.length; i++) {
-      const c = candidates[i] as Implicant;
-      if (!c.covers.includes(first)) continue;
-      picked.push(c);
-      search(0, picked);
-      picked.pop();
-    }
+    if (picked.length + 1 > bestTerms || (picked.length + 1 === bestTerms && full && lits + 1 > bestLits)) return;
+    const options = [...(covering.get(first) as Implicant[])].sort((a, b) => b.covers.length - a.covers.length);
+    for (const c of options) search([...picked, c], new Set([...covered, ...c.covers]), lits + implicantLiterals(c, nVars));
   };
-  search(0, []);
-  return sortImplicants([...chosen, ...((best ?? []) as Implicant[])], nVars);
+  search([], new Set(), 0);
+  return found.map((extra) => sortImplicants([...essential, ...extra], nVars));
+}
+
+/** One exact minimum cover: fewest terms, then fewest literals. */
+export function minimumCover(onSet: number[], nVars: number, dontCares: readonly number[] = []): Implicant[] {
+  return allMinimumCovers(onSet, nVars, dontCares, 1)[0] ?? [];
 }
 
 function sortImplicants(list: Implicant[], nVars: number): Implicant[] {
@@ -169,6 +171,28 @@ const CONSTANT_RULES: Record<'and' | 'or' | 'xor', Record<Bit, { law?: string; r
   xor: { 0: { law: 'NOT/XOR rule', rule: 'A ⊕ 0 = A' }, 1: { law: 'NOT/XOR rule', rule: "A ⊕ 1 = A'" } },
 };
 
+/** How many bars an expression has once every bar over a bracket is broken with De Morgan's law. */
+function barsWhenBroken(e: Expr, inverted = false): number {
+  switch (e.type) {
+    case 'const':
+      return 0;
+    case 'var':
+      return inverted ? 1 : 0;
+    case 'not':
+      return barsWhenBroken(e.operand, !inverted);
+    case 'xor':
+      return barCount(e) + (inverted ? 1 : 0);
+    default:
+      return e.operands.reduce((n, o) => n + barsWhenBroken(o, inverted), 0);
+  }
+}
+
+const barCount = (e: Expr): number =>
+  e.type === 'var' || e.type === 'const' ? 0 : e.type === 'not' ? 1 + barCount(e.operand) : e.operands.reduce((n, o) => n + barCount(o), 0);
+
+/** (A' + B')' is simpler as A.B, but (A + B)' is already one NOR gate, so its bar can stay. */
+const breakingTheBarHelps = (e: Expr) => e.type === 'not' && (e.operand.type === 'and' || e.operand.type === 'or') && barsWhenBroken(e) < barCount(e);
+
 function leftoverIn(e: Expr): LeftoverStep | null {
   switch (e.type) {
     case 'var':
@@ -177,6 +201,7 @@ function leftoverIn(e: Expr): LeftoverStep | null {
     case 'not':
       if (e.operand.type === 'const') return { at: e, law: 'NOT/XOR rule', rule: e.operand.value === 0 ? "0' = 1" : "1' = 0" };
       if (e.operand.type === 'not') return { at: e, law: 'Double complement law', rule: "A'' = A" };
+      if (breakingTheBarHelps(e)) return { at: e, law: "De Morgan's law", rule: e.operand.type === 'and' ? "(A.B)' = A' + B'" : "(A + B)' = A'.B'" };
       return leftoverIn(e.operand);
     default: {
       const c = e.operands.find((o) => o.type === 'const');

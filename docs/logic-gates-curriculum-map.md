@@ -138,7 +138,7 @@ Diagrams: circuits from N p.36–37 (NOT of (A+B).C; X, Y, Z example).
 | K2 Fill a K-map from a truth table. | P 2021 essay, 2022 essay, 2022–11 | Core | Place values. | K-map fill |
 | K3 Grouping rules 1–9 (one type only, powers of 2, as large and as few as possible, overlapping allowed, no diagonals, wrap-around/torus, rectangles). Remove redundant subgroups. | N p.32–33 | Core | Draw valid groups. | K-map grouping (validated) |
 | K4 Read SOP from groups of 1s and POS from groups of 0s. | N p.51–52, P 2019–39, 2021–09, 2024–14, 2025–14, essays 2020–2025 | Core | Group → term. | MCQ, expression entry |
-| K5 Don't-care conditions. | N p.33 | **Out of scope** ("NOT IN SYLLABUS") | — | Mentioned only as out of scope. |
+| K5 Don't-care conditions. | N p.33 | **Out of scope** ("NOT IN SYLLABUS") | — | Not taught or tested. The solver and K-map page accept them as a labelled extra. |
 
 ### M10 Designing circuits for scenarios — `designing-circuits`
 | Objective | Source | Status | Skills | Question types |

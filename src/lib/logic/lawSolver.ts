@@ -1,6 +1,7 @@
-import { equivalent, type Expr, literalCount, outputsOf, toText, variablesOf } from './expression';
+import { compareVariables, type Env, equivalent, type Expr, literalCount, outputsOf, toText, variablesOf } from './expression';
 import { canonicalKey, type LawName, stepUsesLaw } from './laws';
-import { leftoverStep, minimalLiteralCount, minimalPOS, minimalSOP, minimumCover } from './minimize';
+import { type Implicant, leftoverStep, minimalLiteralCount, minimalPOS, minimalSOP, minimumCover } from './minimize';
+import type { Bit } from './types';
 
 /**
  * Solving a simplification automatically, one law per line, as the notes do
@@ -18,7 +19,33 @@ import { leftoverStep, minimalLiteralCount, minimalPOS, minimalSOP, minimumCover
  *     groups of the simplest form with X.Y + X.Y' = X.(Y + Y') = X.1 = X.
  */
 
+/** What a step does, so that the tutor text (tutor.ts) can explain it in plain words. */
+export type StepKind =
+  | 'double-bar'
+  | 'invert-constant'
+  | 'swallow'
+  | 'drop-constant'
+  | 'complement'
+  | 'repeat'
+  | 'contains'
+  | 'drop-complement'
+  | 'break-bar'
+  | 'xor-constant'
+  | 'xor-same'
+  | 'xor-complement'
+  | 'xor-expand'
+  | 'multiply-out'
+  | 'factor'
+  | 'times-one'
+  | 'split-one'
+  | 'write-twice';
+
 export interface SolveStep {
+  kind: StepKind;
+  /** The parts of the line before that this step changes, and what each becomes. */
+  changes: { from: Expr; to: Expr }[];
+  /** In a proof: the law is read right to left here, to build up the line that is wanted. */
+  backwards?: true;
   /** The new line. */
   expr: Expr;
   /** The one law that turns the line before into this one. */
@@ -109,6 +136,7 @@ function norm(e: Expr): Expr {
 /** One line's change at one node of the expression. */
 interface Local {
   to: Expr;
+  kind: StepKind;
   law: LawName;
   /** What the step does, without the terms, e.g. "Take out the common factor". */
   action: string;
@@ -119,6 +147,11 @@ interface Local {
 
 /** Each option is a chain of lines (most moves are one line; a few are short, fixed sequences). */
 type LocalFn = (e: Expr) => Local[][];
+
+const changeOf = (d: { at: Expr; local: Local }) => {
+  const [from, to] = d.local.show ?? [d.at, d.local.to];
+  return { from, to };
+};
 
 const instance = (from: Expr, l: Local) => {
   const [a, b] = l.show ?? [from, l.to];
@@ -142,24 +175,24 @@ function noteFor(done: { at: Expr; local: Local }[]): string {
  */
 const PER_PLACE = 4;
 /** The most places one line changes; the rest are left for the next line. */
-const PER_LINE = 4;
+const PER_LINE = 8;
 
 const doubleComplement: LocalFn = (e) =>
-  e.type === 'not' && e.operand.type === 'not' ? [[{ to: e.operand.operand, law: 'Double complement law', action: 'Two bars cancel out', hint: 'Look for a double bar: a NOT of a NOT cancels out.' }]] : [];
+  e.type === 'not' && e.operand.type === 'not' ? [[{ to: e.operand.operand, kind: 'double-bar', law: 'Double complement law', action: 'Two bars cancel out', hint: 'Look for a double bar: a NOT of a NOT cancels out.' }]] : [];
 
 const notConstant: LocalFn = (e) =>
-  e.type === 'not' && e.operand.type === 'const' ? [[{ to: e.operand.value === 0 ? ONE : ZERO, law: 'NOT/XOR rule', action: 'Invert the constant', hint: 'Look for a bar over a 0 or a 1.' }]] : [];
+  e.type === 'not' && e.operand.type === 'const' ? [[{ to: e.operand.value === 0 ? ONE : ZERO, kind: 'invert-constant', law: 'NOT/XOR rule', action: 'Invert the constant', hint: 'Look for a bar over a 0 or a 1.' }]] : [];
 
 const identity: LocalFn = (e) => {
   if (!isJunction(e)) return [];
   const t = e.type;
   const hint = 'Look for a 0 or a 1 left inside a term or a bracket.';
   const absorbing = absorbingOf(t);
-  if (e.operands.some((o) => sameAs(o, absorbing))) return [[{ to: absorbing, law: 'Identity law', action: t === 'and' ? 'Anything AND 0 is 0' : 'Anything OR 1 is 1', hint }]];
+  if (e.operands.some((o) => sameAs(o, absorbing))) return [[{ to: absorbing, kind: 'swallow', law: 'Identity law', action: t === 'and' ? 'Anything AND 0 is 0' : 'Anything OR 1 is 1', hint }]];
   let removed = 0;
   const keep = e.operands.filter((o) => !(sameAs(o, neutralOf(t)) && removed++ < PER_PLACE));
   if (keep.length === e.operands.length) return [];
-  return [[{ to: make(t, keep), law: 'Identity law', action: t === 'and' ? 'AND with 1 leaves a term unchanged' : 'OR with 0 leaves a term unchanged', hint }]];
+  return [[{ to: make(t, keep), kind: 'drop-constant', law: 'Identity law', action: t === 'and' ? 'AND with 1 leaves a term unchanged' : 'OR with 0 leaves a term unchanged', hint }]];
 };
 
 const complement: LocalFn = (e) => {
@@ -175,7 +208,7 @@ const complement: LocalFn = (e) => {
         [
           {
             to,
-            law: 'Complement law',
+            kind: 'complement', law: 'Complement law',
             action: e.type === 'and' ? 'A term AND its complement is 0' : 'A term OR its complement is 1',
             hint: "Look for a term next to its own complement, such as [[B + B']] or [[B.B']].",
             show: [make(e.type, [x, y]), absorbingOf(e.type)],
@@ -193,7 +226,7 @@ const idempotent: LocalFn = (e) => {
   const keep = e.operands.filter((o) => (seen.has(key(o)) && removed < PER_PLACE ? (removed++, false) : (seen.add(key(o)), true)));
   if (keep.length === e.operands.length) return [];
   const twice = e.operands.find((o, i) => e.operands.findIndex((x) => sameAs(x, o)) < i) as Expr;
-  return [[{ to: make(e.type, keep), law: 'Idempotent law', action: 'A term written twice only needs to appear once', hint: 'Look for the same term written twice.', show: [make(e.type, [twice, twice]), twice] }]];
+  return [[{ to: make(e.type, keep), kind: 'repeat', law: 'Idempotent law', action: 'A term written twice only needs to appear once', hint: 'Look for the same term written twice.', show: [make(e.type, [twice, twice]), twice] }]];
 };
 
 /** Multiset inclusion by canonical key. */
@@ -230,6 +263,7 @@ const redundancy: LocalFn = (e) => {
       [
         {
           to: make(t, ops),
+          kind: 'contains',
           law: 'Redundancy law',
           action: t === 'or' ? 'A term that contains another whole term is not needed' : 'A bracket that contains another whole bracket is not needed',
           hint: t === 'or' ? 'Look for a term that contains another whole term, such as [[A + A.B]].' : 'Look for a bracket that contains another whole bracket, such as [[A.(A + B)]].',
@@ -257,6 +291,7 @@ const redundancy: LocalFn = (e) => {
     [
       {
         to: make(t, ops),
+        kind: 'drop-complement',
         law: 'Redundancy law',
         action: t === 'or' ? 'The complement inside the other term can be dropped' : 'The complement inside the other bracket can be dropped',
         hint: t === 'or' ? "Look for a term next to another term that contains its complement, such as [[A + A'.B]]." : "Look for a term next to a bracket that contains its complement, such as [[A.(A' + B)]].",
@@ -267,7 +302,7 @@ const redundancy: LocalFn = (e) => {
 
 const deMorgan: LocalFn = (e) =>
   e.type === 'not' && isJunction(e.operand)
-    ? [[{ to: make(dualOf(e.operand.type), e.operand.operands.map(neg)), law: "De Morgan's law", action: 'Break the bar and change the sign', hint: 'Look for a bar over a whole bracket or term: break the bar and change the sign.' }]]
+    ? [[{ to: make(dualOf(e.operand.type), e.operand.operands.map(neg)), kind: 'break-bar', law: "De Morgan's law", action: 'Break the bar and change the sign', hint: 'Look for a bar over a whole bracket or term: break the bar and change the sign.' }]]
     : [];
 
 const xorRules: LocalFn = (e) => {
@@ -280,19 +315,19 @@ const xorRules: LocalFn = (e) => {
   ops.forEach((o, i) => {
     if (o.type === 'const') {
       const rest = make('xor', without(ops, i));
-      out.push([{ to: o.value === 0 ? rest : neg(rest), law, action: o.value === 0 ? 'XOR with 0 changes nothing' : 'XOR with 1 inverts', hint: 'Look for an XOR with a 0 or a 1.' }]);
+      out.push([{ to: o.value === 0 ? rest : neg(rest), kind: 'xor-constant', law, action: o.value === 0 ? 'XOR with 0 changes nothing' : 'XOR with 1 inverts', hint: 'Look for an XOR with a 0 or a 1.' }]);
     }
   });
   for (let i = 0; i < ops.length; i++)
     for (let j = i + 1; j < ops.length; j++) {
       const x = ops[i] as Expr;
       const y = ops[j] as Expr;
-      if (sameAs(x, y)) out.push([{ to: withRest(without(ops, i, j), ZERO), law, action: 'A term XOR itself is 0', hint: 'Look for a term XORed with itself.' }]);
-      else if (isNegationOf(x, y)) out.push([{ to: withRest(without(ops, i, j), ONE), law, action: 'A term XOR its complement is 1', hint: 'Look for a term XORed with its complement.' }]);
+      if (sameAs(x, y)) out.push([{ to: withRest(without(ops, i, j), ZERO), kind: 'xor-same', law, action: 'A term XOR itself is 0', hint: 'Look for a term XORed with itself.' }]);
+      else if (isNegationOf(x, y)) out.push([{ to: withRest(without(ops, i, j), ONE), kind: 'xor-complement', law, action: 'A term XOR its complement is 1', hint: 'Look for a term XORed with its complement.' }]);
     }
   const [x, y] = ops as [Expr, Expr];
   const expanded = make('or', [make('and', [x, neg(y)]), make('and', [neg(x), y])]);
-  out.push([{ to: withRest(ops.slice(2), expanded), law, action: 'Write the XOR with AND, OR and NOT', hint, show: [make('xor', [x, y]), expanded] }]);
+  out.push([{ to: withRest(ops.slice(2), expanded), kind: 'xor-expand', law, action: 'Write the XOR with AND, OR and NOT', hint, show: [make('xor', [x, y]), expanded] }]);
   return out;
 };
 
@@ -319,11 +354,11 @@ const distribute: LocalFn = (e) => {
   e.operands.forEach((o, i) => {
     if (o.type !== d) return;
     const others = without(e.operands, i);
-    out.push([{ to: make(d, o.operands.map((p) => make(t, [...others, p]))), law: 'Distributive law', action: distributeAction(t), hint: distributeHint(t) }]);
+    out.push([{ to: make(d, o.operands.map((p) => make(t, [...others, p]))), kind: 'multiply-out', law: 'Distributive law', action: distributeAction(t), hint: distributeHint(t) }]);
   });
   if (out.length > 1) {
     const full = expandFully(t, e.operands);
-    if (full) out.push([{ to: full, law: 'Distributive law', action: distributeAction(t), hint: distributeHint(t) }]);
+    if (full) out.push([{ to: full, kind: 'multiply-out', law: 'Distributive law', action: distributeAction(t), hint: distributeHint(t) }]);
   }
   return out;
 };
@@ -335,7 +370,7 @@ const toTwoLevel =
     const inner = dualOf(outer);
     if (e.type !== inner || !e.operands.some((o) => o.type === outer)) return [];
     const full = expandFully(inner, e.operands);
-    return full ? [[{ to: full, law: 'Distributive law', action: distributeAction(inner), hint: distributeHint(inner) }]] : [];
+    return full ? [[{ to: full, kind: 'multiply-out', law: 'Distributive law', action: distributeAction(inner), hint: distributeHint(inner) }]] : [];
   };
 
 /** Remove one copy of each factor in `small` from `big` (by canonical key). */
@@ -388,7 +423,7 @@ const factor: LocalFn = (e) => {
         out.push([
           {
             to,
-            law: 'Distributive law',
+            kind: 'factor', law: 'Distributive law',
             action: `Take out the common factor [[${toText(make(d, common))}]]`,
             hint: t === 'or' ? 'Look for a factor that two or more terms share, and take it outside a bracket.' : 'Look for a term that two or more brackets share, and take it outside.',
             show: [make(t, group.map((k) => ops[k] as Expr)), factored],
@@ -424,9 +459,9 @@ const bringInVariable =
         const at = (r: Expr) => make(t, e.operands.map((o, k) => (k === i ? r : o)));
         const hint = `Bring the missing variable ${name} into a term: [[${toText(x)} = ${toText(lines[0] as Expr)} = ${toText(lines[1] as Expr)}]].`;
         out.push([
-          { to: at(lines[0] as Expr), law: 'Identity law', action: t === 'or' ? 'Multiply by 1, which changes nothing' : 'OR with 0, which changes nothing', hint, show: [x, lines[0] as Expr] },
-          { to: at(lines[1] as Expr), law: 'Complement law', action: `Write ${t === 'or' ? '1' : '0'} as [[${toText(pair)}]]`, hint, show: [lines[0] as Expr, lines[1] as Expr] },
-          { to: at(lines[2] as Expr), law: 'Distributive law', action: distributeAction(d), hint, show: [lines[1] as Expr, lines[2] as Expr] },
+          { to: at(lines[0] as Expr), kind: 'times-one', law: 'Identity law', action: t === 'or' ? 'Multiply by 1, which changes nothing' : 'OR with 0, which changes nothing', hint, show: [x, lines[0] as Expr] },
+          { to: at(lines[1] as Expr), kind: 'split-one', law: 'Complement law', action: `Write ${t === 'or' ? '1' : '0'} as [[${toText(pair)}]]`, hint, show: [lines[0] as Expr, lines[1] as Expr] },
+          { to: at(lines[2] as Expr), kind: 'multiply-out', law: 'Distributive law', action: distributeAction(d), hint, show: [lines[1] as Expr, lines[2] as Expr] },
         ]);
       }
     });
@@ -453,7 +488,7 @@ const unitToPair =
         return [
           {
             to: make(t, e.operands.map((o, i) => (i === at ? pair : o))),
-            law: 'Complement law' as const,
+            kind: 'split-one' as const, law: 'Complement law' as const,
             action: `Write ${toText(unit)} as [[${toText(pair)}]]`,
             hint: `Write the ${toText(unit)} using a missing variable and its complement, such as [[${toText(pair)}]].`,
             show: [unit, pair] as [Expr, Expr],
@@ -468,7 +503,7 @@ const duplicate: LocalFn = (e) => {
   return e.operands.map((x) => [
     {
       to: make(e.type, [...e.operands, x]),
-      law: 'Idempotent law' as const,
+      kind: 'write-twice' as const, law: 'Idempotent law' as const,
       action: 'Write a term twice so that it can be combined with two different terms',
       hint: `A term can be written twice ([[X = X ${e.type === 'or' ? '+' : '.'} X]]) so that it pairs up with two different terms.`,
       show: [x, make(e.type, [x, x])] as [Expr, Expr],
@@ -524,18 +559,21 @@ function everywhere(e: Expr, fn: LocalFn): Move | null {
   const { expr, done } = allPlaces(e, fn, PER_LINE);
   const first = done[0];
   if (!first) return null;
-  const move: Move = { expr, law: first.local.law, note: noteFor(done), hint: first.local.hint };
+  const move: Move = { expr, kind: first.local.kind, changes: done.map(changeOf), law: first.local.law, note: noteFor(done), hint: first.local.hint };
   if (done.length > 1) {
     move.parts = done.map((_, k) => {
       const step = allPlaces(e, fn, k + 1);
-      return { expr: step.expr, law: first.local.law, note: noteFor(step.done.slice(k)), hint: first.local.hint };
+      return { expr: step.expr, kind: first.local.kind, changes: step.done.slice(k).map(changeOf), law: first.local.law, note: noteFor(step.done.slice(k)), hint: first.local.hint };
     });
   }
   return move;
 }
 
 function chainMoves(p: Placed): Move[] {
-  return p.chain.map((l, k) => ({ expr: p.lines[k] as Expr, law: l.law, note: noteFor([{ at: k === 0 ? p.at : (p.chain[k - 1] as Local).to, local: l }]), hint: l.hint }));
+  return p.chain.map((l, k) => {
+    const done = { at: k === 0 ? p.at : (p.chain[k - 1] as Local).to, local: l };
+    return { expr: p.lines[k] as Expr, kind: l.kind, changes: [changeOf(done)], law: l.law, note: noteFor([done]), hint: l.hint };
+  });
 }
 
 // ---------------------------------------------------------------- method 1: search
@@ -543,13 +581,42 @@ function chainMoves(p: Placed): Move[] {
 /** Laws that only ever tidy up, applied everywhere at once. */
 const TIDY: LocalFn[] = [doubleComplement, notConstant, identity, complement, idempotent, redundancy];
 
-function successors(e: Expr, vars: readonly string[]): Move[][] {
+/**
+ * A + A.B = A.1 + A.B = A.(1 + B), the usual way to prove the Redundancy law
+ * from the basic laws (and its dual). Only used when that law may not be.
+ */
+const absorbByUnit: LocalFn = (e) => {
+  if (!isJunction(e)) return [];
+  const t = e.type;
+  const d = dualOf(t);
+  const parts = (x: Expr) => (x.type === d ? x.operands : [x]);
+  const unit = neutralOf(d);
+  for (let i = 0; i < e.operands.length; i++)
+    for (let j = 0; j < e.operands.length; j++) {
+      const x = e.operands[i] as Expr;
+      const y = e.operands[j] as Expr;
+      if (i === j || y.type !== d || y.operands.length <= parts(x).length || !includesAll(y.operands, parts(x))) continue;
+      const padded = make(d, [...parts(x), unit]);
+      const factored = make(d, [...parts(x), make(t, [unit, make(d, minus(y.operands, parts(x)))])]);
+      const hint = `Write the short part as [[${toText(padded)}]] so that both parts share a factor.`;
+      return [
+        [
+          { to: make(t, e.operands.map((o, k) => (k === i ? padded : o))), kind: 'times-one', law: 'Identity law', action: d === 'and' ? 'Multiply by 1, which changes nothing' : 'OR with 0, which changes nothing', hint, show: [x, padded] },
+          { to: make(t, [...without(e.operands, i, j), factored]), kind: 'factor', law: 'Distributive law', action: `Take out the common factor [[${toText(x)}]]`, hint, show: [make(t, [padded, y]), factored] },
+        ],
+      ];
+    }
+  return [];
+};
+
+function successors(e: Expr, vars: readonly string[], tidy: readonly LocalFn[] = TIDY): Move[][] {
   const out: Move[][] = [];
-  for (const fn of [...TIDY, deMorgan]) {
+  for (const fn of [...tidy, deMorgan]) {
     const m = everywhere(e, fn);
     if (m) out.push([m]);
   }
-  for (const fn of [xorRules, factor, distribute, unitToPair(vars)]) for (const p of places(e, fn)) out.push(chainMoves(p));
+  const absorb = tidy.includes(redundancy) ? [] : [absorbByUnit];
+  for (const fn of [...absorb, xorRules, factor, distribute, unitToPair(vars)]) for (const p of places(e, fn)) out.push(chainMoves(p));
   // Writing a term twice, or bringing in a missing variable, only helps in the top-level sum (or product).
   for (const fn of [duplicate, bringInVariable(vars)]) for (const chain of fn(e)) out.push(chainMoves({ lines: chain.map((l) => l.to), at: e, chain }));
   return out;
@@ -621,9 +688,14 @@ class Queue {
  * Best-first search. A small `weight` finds the fewest lines but explores more;
  * a large one heads straight for fewer variables and finds long solutions fast.
  */
-function search(start: Expr, vars: readonly string[], best: number, isDone: (e: Expr) => boolean, budget: number, deadline: number, weight = 1.5): Move[] | null {
-  const h = (e: Expr) => 0.75 * Math.max(0, literalCount(e) - best) + untidiness(e);
-  const maxLiterals = 2 * literalCount(start) + 8;
+function search(start: Expr, vars: readonly string[], goal: Goal, budget: number, deadline: number, weight = 1.5, tidy: readonly LocalFn[] = TIDY): Move[] | null {
+  const { best, isDone, target } = goal;
+  // Aiming at one exact line, being too short is as far off as being too long.
+  const goalMess = target ? untidiness(target) : 0;
+  const h = target
+    ? (e: Expr) => 0.75 * Math.abs(literalCount(e) - best) + Math.abs(untidiness(e) - goalMess)
+    : (e: Expr) => 0.75 * Math.max(0, literalCount(e) - best) + untidiness(e);
+  const maxLiterals = 2 * Math.max(literalCount(start), best) + 8;
   const seen = new Map<string, number>([[key(start), 0]]);
   const queue = new Queue();
   queue.push({ expr: start, g: 0, f: weight * h(start), parent: null, moves: [] });
@@ -635,7 +707,7 @@ function search(start: Expr, vars: readonly string[], best: number, isDone: (e: 
       return path;
     }
     if ((seen.get(key(node.expr)) ?? Infinity) < node.g) continue;
-    for (const moves of successors(node.expr, vars)) {
+    for (const moves of successors(node.expr, vars, tidy)) {
       const expr = (moves[moves.length - 1] as Move).expr;
       if (literalCount(expr) > maxLiterals) continue;
       const g = node.g + moves.length;
@@ -677,39 +749,49 @@ interface Place {
  * Lines that change several terms of the outer AND/OR, at most PER_LINE terms
  * per line, each with the one-term-at-a-time version as `parts`.
  */
-function termSteps(outer: Junction, rest: Expr[], list: Place[], law: LawName, action: string, hint: string): Move[] {
+function termSteps(outer: Junction, rest: Expr[], list: Place[], kind: StepKind, law: LawName, action: string, hint: string): Move[] {
   const build = (k: number) => make(outer, [...rest, ...list.flatMap((p, i) => (i < k ? p.after : p.before))]);
   const note = (ps: Place[]) => {
     const shown = ps.map((p) => `[[${toText(make(outer, p.before))} = ${toText(make(outer, p.after))}]]`);
     return `${action}: ${shown.join(shown.length > 2 ? ', ' : ' and ')}.`;
   };
+  const changes = (ps: Place[]) => ps.map((p) => ({ from: make(outer, p.before), to: make(outer, p.after) }));
   const out: Move[] = [];
   for (let from = 0; from < list.length; from += PER_LINE) {
     const to = Math.min(list.length, from + PER_LINE);
     const chunk = list.slice(from, to);
-    const move: Move = { expr: build(to), law, note: note(chunk), hint };
-    if (chunk.length > 1) move.parts = chunk.map((p, i) => ({ expr: build(from + i + 1), law, note: note([p]), hint, onePlace: true }));
+    const move: Move = { expr: build(to), kind, changes: changes(chunk), law, note: note(chunk), hint };
+    if (chunk.length > 1) move.parts = chunk.map((p, i) => ({ expr: build(from + i + 1), kind, changes: changes([p]), law, note: note([p]), hint, onePlace: true }));
     else move.onePlace = true;
     out.push(move);
   }
   return out;
 }
 
-function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) => boolean, outer: Junction): Move[] {
+interface StandardFormOptions {
+  /** The groups to end at. By default, the smallest set. */
+  cover?: Implicant[];
+  /** Write every term out in full even if a shorter line turns up first. */
+  full?: boolean;
+}
+
+function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) => boolean, outer: Junction, options: StandardFormOptions = {}): Move[] {
   const outputs = outputsOf(start, [...vars]);
   const inner = dualOf(outer);
   const moves: Move[] = [];
   let cur = norm(start);
 
   // Phase A: tidy up, remove XOR and bars over brackets, multiply out into a sum of products (or product of sums).
-  const phaseA = [...TIDY, xorRules, deMorgan, toTwoLevel(outer)];
+  // With `full`, absorbing terms first would hide the rows of the truth table this method is meant to show.
+  const tidy = options.full ? TIDY.filter((fn) => fn !== redundancy) : TIDY;
+  const phaseA = [...tidy, xorRules, deMorgan, toTwoLevel(outer)];
   for (let guard = 0; guard < 80 && !isDone(cur); guard++) {
     const m = phaseA.map((fn) => everywhere(cur, fn)).find((x) => x !== null);
     if (!m || literalCount(m.expr) > 600) break;
     moves.push(m);
     cur = m.expr;
   }
-  if (isDone(cur)) return moves;
+  if (isDone(cur) && !options.full) return moves;
 
   const termExprs = cur.type === outer ? cur.operands : [cur];
   const parsed = termExprs.map((t) => literalsOfTerm(t, inner));
@@ -735,14 +817,14 @@ function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) =>
       return [product([...t, { name: missing(t), positive: true }]), product([...t, { name: missing(t), positive: false }])];
     };
     const hint = `Bring each missing variable into its term: [[A = A${inner === 'and' ? '.1' : ' + 0'}]], then write ${unitText} as [[${toText(make(outer, [variable('B'), neg(variable('B'))]))}]].`;
-    const steps: [LawName, string][] = [
-      ['Identity law', inner === 'and' ? 'Multiply by 1, which changes nothing' : 'OR with 0, which changes nothing'],
-      ['Complement law', `Write ${unitText} using the missing variable and its complement`],
-      ['Distributive law', distributeAction(inner)],
+    const steps: [StepKind, LawName, string][] = [
+      ['times-one', 'Identity law', inner === 'and' ? 'Multiply by 1, which changes nothing' : 'OR with 0, which changes nothing'],
+      ['split-one', 'Complement law', `Write ${unitText} using the missing variable and its complement`],
+      ['multiply-out', 'Distributive law', distributeAction(inner)],
     ];
-    steps.forEach(([law, action], s) => {
+    steps.forEach(([kind, law, action], s) => {
       const list = grow.map((i) => ({ before: stage(terms[i] as Lit[], s as 0 | 1 | 2), after: stage(terms[i] as Lit[], (s + 1) as 1 | 2 | 3) }));
-      moves.push(...termSteps(outer, rest, list, law, action, hint));
+      moves.push(...termSteps(outer, rest, list, kind, law, action, hint));
     });
     terms = terms.flatMap((t) => (t.length < vars.length ? [[...t, { name: missing(t), positive: true }], [...t, { name: missing(t), positive: false }]] : [t]));
   }
@@ -750,7 +832,7 @@ function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) =>
   // Each term is now one row of the truth table: its minterm (maxterm) number.
   const indexOf = (t: Lit[]) => vars.reduce((n, name) => 2 * n + ((t.find((l) => l.name === name) as Lit).positive === (outer === 'or') ? 1 : 0), 0);
   const rows = outputs.flatMap((b, i) => (b === (outer === 'or' ? 1 : 0) ? [i] : []));
-  const cover = minimumCover(rows, vars.length);
+  const cover = options.cover ?? minimumCover(rows, vars.length);
   const litsOfRow = (row: number): Lit[] => vars.map((name, k) => ({ name, positive: (((row >> (vars.length - 1 - k)) & 1) === 1) === (outer === 'or') }));
   const need = new Map<number, number>();
   for (const imp of cover) for (const m of imp.covers) need.set(m, (need.get(m) ?? 0) + 1);
@@ -763,13 +845,13 @@ function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) =>
   const extra = [...have].filter(([m, n]) => n > (need.get(m) ?? 0)).map(([m]) => m);
   if (extra.length > 0) {
     const list = extra.map((m) => ({ before: Array<Expr>(have.get(m) ?? 0).fill(termOf(m)), after: Array<Expr>(need.get(m) ?? 0).fill(termOf(m)) }));
-    moves.push(...termSteps(outer, copies(have, extra), list, 'Idempotent law', 'A term written twice only needs to appear once', 'Look for the same term written twice.'));
+    moves.push(...termSteps(outer, copies(have, extra), list, 'repeat', 'Idempotent law', 'A term written twice only needs to appear once', 'Look for the same term written twice.'));
     for (const m of extra) have.set(m, need.get(m) ?? 0);
   }
   const again = [...need].filter(([m, n]) => (have.get(m) ?? 0) < n).map(([m]) => m);
   if (again.length > 0) {
     const list = again.map((m) => ({ before: Array<Expr>(have.get(m) ?? 0).fill(termOf(m)), after: Array<Expr>(need.get(m) ?? 0).fill(termOf(m)) }));
-    moves.push(...termSteps(outer, copies(have, again), list, 'Idempotent law', 'Write a term again so that it can be used in two groups', `A term can be written twice ([[X = X ${outer === 'or' ? '+' : '.'} X]]) so that it pairs up with two different terms.`));
+    moves.push(...termSteps(outer, copies(have, again), list, 'write-twice', 'Idempotent law', 'Write a term again so that it can be used in two groups', `A term can be written twice ([[X = X ${outer === 'or' ? '+' : '.'} X]]) so that it pairs up with two different terms.`));
   }
 
   // Phase B3: combine pairs that differ in one variable, a round at a time: X.Y + X.Y' = X.(Y + Y') = X.1 = X.
@@ -810,13 +892,13 @@ function standardForm(start: Expr, vars: readonly string[], isDone: (e: Expr) =>
     const noCommon = pairs.filter((p) => p.common.length === 0);
     if (withCommon.length) {
       const a = list(withCommon, 0, 1, noCommon, 0);
-      moves.push(...termSteps(outer, a.rest, a.list, 'Distributive law', 'Take out the common factor', factorHint));
+      moves.push(...termSteps(outer, a.rest, a.list, 'factor', 'Distributive law', 'Take out the common factor', factorHint));
     }
     const b = list(pairs, 1, 2, [], 0);
-    moves.push(...termSteps(outer, b.rest, b.list, 'Complement law', outer === 'or' ? 'A variable OR its complement is 1' : 'A variable AND its complement is 0', "Look for a variable next to its own complement, such as [[B + B']]."));
+    moves.push(...termSteps(outer, b.rest, b.list, 'complement', 'Complement law', outer === 'or' ? 'A variable OR its complement is 1' : 'A variable AND its complement is 0', "Look for a variable next to its own complement, such as [[B + B']]."));
     if (withCommon.length) {
       const c = list(withCommon, 2, 3, noCommon, 3);
-      moves.push(...termSteps(outer, c.rest, c.list, 'Identity law', inner === 'and' ? 'AND with 1 leaves a term unchanged' : 'OR with 0 leaves a term unchanged', 'Look for a 0 or a 1 left inside a term or a bracket.'));
+      moves.push(...termSteps(outer, c.rest, c.list, 'drop-constant', 'Identity law', inner === 'and' ? 'AND with 1 leaves a term unchanged' : 'OR with 0 leaves a term unchanged', 'Look for a 0 or a 1 left inside a term or a bracket.'));
     }
     for (const g of active) {
       const name = g.eliminate[r] as string;
@@ -845,6 +927,8 @@ const LONG_LINE = 40;
  * `quick: false`), but on lines that long its search takes a large fraction
  * of a second per line.
  */
+const plain = ({ expr, kind, changes, law, note, hint }: Move): SolveStep => ({ expr, kind, changes, law, note, hint });
+
 function checked(start: Expr, moves: Move[], deadline = Infinity, quick = true): SolveStep[] | null {
   // The same test checkStep passes (it only adds reasons for a rejection, which would cost a search per law).
   const ok = (a: Expr, b: Move) =>
@@ -853,17 +937,15 @@ function checked(start: Expr, moves: Move[], deadline = Infinity, quick = true):
   let prev = start;
   for (const m of moves) {
     if (now() > deadline) return null;
-    // Checking a many-place distributive line on a long expression is a large search; one place per line is quick.
-    const tryWhole = !m.parts || m.law !== 'Distributive law' || literalCount(m.expr) <= 20;
-    if (tryWhole && ok(prev, m)) {
-      out.push({ expr: m.expr, law: m.law, note: m.note, hint: m.hint });
+    if (ok(prev, m)) {
+      out.push(plain(m));
       prev = m.expr;
       continue;
     }
     if (!m.parts) return null;
     for (const p of m.parts) {
       if (now() > deadline || !ok(prev, p)) return null;
-      out.push({ expr: p.expr, law: p.law, note: p.note, hint: p.hint });
+      out.push(plain(p));
       prev = p.expr;
     }
   }
@@ -895,51 +977,115 @@ const MAX_EXPANDED = 128;
 const cache = new Map<string, Solution>();
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
+/** What a solution should end at. */
+export type Target =
+  /** The fewest variable occurrences of any SOP or POS form; one-gate bars and XORs may stay. */
+  | 'fewest'
+  /** The simplest sum of products. */
+  | 'sop'
+  /** The simplest product of sums. */
+  | 'pos';
+
+interface Goal {
+  best: number;
+  /** Good enough to stop at when the solver writes the line itself. */
+  isDone: (e: Expr) => boolean;
+  /** Set when the goal is one exact line. */
+  target?: Expr;
+}
+
+const termsOf = (e: Expr, outer: Junction) => (e.type === outer ? e.operands : [e]);
+
+/** Is this an OR of products of letters (outer = 'or'), or an AND of sums of letters (outer = 'and')? */
+export function isTwoLevelForm(e: Expr, outer: Junction): boolean {
+  if (e.type === 'const') return true;
+  return termsOf(e, outer).every((t) => literalsOfTerm(t, dualOf(outer)) !== null);
+}
+
+/**
+ * Is this the shape a teacher would leave as an answer: a sum, a product, a sum
+ * of products or a product of sums? A.B'.C + B.(A + C) is short, but it is
+ * neither, and A.B + A.C + B.C is what a marking scheme shows. A bar over a
+ * bracket or an XOR counts as one letter here, as it is one gate.
+ */
+function isTidy(e: Expr): boolean {
+  const flat = (x: Expr) => !isJunction(x) || x.operands.every((o) => !isJunction(o));
+  return flat(e) || (isJunction(e) && e.operands.every(flat));
+}
+
+function goalFor(start: Expr, vars: string[], target: Target): Goal {
+  const outputs = outputsOf(start, vars);
+  if (target === 'fewest') {
+    const best = minimalLiteralCount(outputs, vars);
+    return { best, isDone: (e) => isTidy(e) && literalCount(e) <= best && leftoverStep(e) === null };
+  }
+  const outer: Junction = target === 'sop' ? 'or' : 'and';
+  const form = target === 'sop' ? minimalSOP(outputs, vars) : minimalPOS(outputs, vars);
+  const best = literalCount(form);
+  const terms = termsOf(form, outer).length;
+  return { best, isDone: (e) => literalCount(e) <= best && isTwoLevelForm(e, outer) && termsOf(e, outer).length <= terms && leftoverStep(e) === null };
+}
+
+interface SolveOptions {
+  timeLimit?: number;
+  target?: Target;
+}
+
 /**
  * A full step-by-step simplification of `start`, one law per line, ending at
  * a fully simplified line: the fewest variable occurrences of any SOP or POS
- * form, and no constant, double bar, repeat or complement pair left. Gives up
- * (complete: false) rather than run for more than about `timeLimit` ms.
+ * form (or the simplest SOP or POS itself, with `target`), and no constant,
+ * double bar, repeat or complement pair left. Gives up (complete: false)
+ * rather than run for more than about `timeLimit` ms.
  */
-export function solveSimplification(start: Expr, options: { timeLimit?: number } = {}): Solution {
+export function solveSimplification(start: Expr, options: SolveOptions = {}): Solution {
   const timeLimit = options.timeLimit ?? 2500;
-  const cacheKey = `${toText(start)}|${timeLimit}`;
+  const target = options.target ?? 'fewest';
+  const cacheKey = `${toText(start)}|${timeLimit}|${target}`;
   const hit = cache.get(cacheKey);
   if (hit) return hit;
   const began = now();
   const vars = variablesOf(start);
-  const best = minimalLiteralCount(outputsOf(start, vars), vars);
-  const isDone = (e: Expr) => literalCount(e) <= best && leftoverStep(e) === null;
+  const goal = goalFor(start, vars, target);
+  const { isDone } = goal;
   const solution = ((): Solution => {
-    if (isDone(start)) return { steps: [], complete: true, method: 'already-simplest' };
+    if (isDone(start) || (target === 'fewest' && literalCount(start) <= goal.best && leftoverStep(start) === null)) return { steps: [], complete: true, method: 'already-simplest' };
     // First look for a short solution, then for any solution.
-    const found = search(norm(start), vars, best, isDone, 300, began + 0.1 * timeLimit, 0.5) ?? search(norm(start), vars, best, isDone, 1500, began + 0.35 * timeLimit);
+    const found = search(norm(start), vars, goal, 300, began + 0.1 * timeLimit, 0.5) ?? search(norm(start), vars, goal, 1500, began + 0.35 * timeLimit);
     const viaSearch = found && checked(start, found, began + timeLimit);
-    if (viaSearch) return { steps: finish(start, viaSearch, isDone), complete: true, method: 'search' };
+    if (viaSearch) return { steps: target === 'fewest' ? finish(start, viaSearch, isDone) : upToDone(viaSearch, isDone), complete: true, method: 'search' };
     // The standard form, then a short search to finish (factorising A.C + A.D = A.(C + D), say). If the
     // other standard form is simpler, carry on from the first one's end: multiplying out the simplest SOP
     // is far shorter than multiplying out the expression as given.
-    const routes: Junction[] = start.type === 'and' ? ['and', 'or'] : ['or', 'and'];
+    const both: Junction[] = start.type === 'and' ? ['and', 'or'] : ['or', 'and'];
+    const plans: Junction[][] = target === 'fewest' ? [both] : target === 'sop' ? [['or'], ['and', 'or']] : [['or', 'and'], ['and']];
     let partial: SolveStep[] = [];
-    let from = start;
-    const moves: Move[] = [];
-    for (const outer of routes) {
-      moves.push(...standardForm(from, vars, isDone, outer));
-      const end = moves[moves.length - 1]?.expr ?? norm(start);
-      const finishing = isDone(end) ? [] : (search(end, vars, best, isDone, 400, now() + 0.15 * timeLimit) ?? []);
-      const steps = checked(start, [...moves, ...finishing], began + timeLimit);
-      if (!steps) break;
-      const done = finish(start, steps, isDone);
-      const last = done[done.length - 1]?.expr;
-      if (last && isDone(last)) return { steps: done, complete: true, method: 'standard-form' };
-      if (done.length > partial.length) partial = done;
-      from = end;
+    for (const routes of plans) {
+      let from = start;
+      const moves: Move[] = [];
+      for (const outer of routes) {
+        moves.push(...standardForm(from, vars, isDone, outer));
+        const end = moves[moves.length - 1]?.expr ?? norm(start);
+        const finishing = isDone(end) ? [] : (search(end, vars, goal, 400, now() + 0.15 * timeLimit) ?? []);
+        const steps = checked(start, [...moves, ...finishing], began + timeLimit);
+        if (!steps) break;
+        const done = target === 'fewest' ? finish(start, steps, isDone) : upToDone(steps, isDone);
+        const last = done[done.length - 1]?.expr;
+        if (last && isDone(last)) return { steps: done, complete: true, method: 'standard-form' };
+        if (done.length > partial.length) partial = done;
+        from = end;
+      }
     }
     return { steps: partial, complete: false, method: partial.length ? 'standard-form' : 'none' };
   })();
   if (cache.size > 200) cache.clear();
   cache.set(cacheKey, solution);
   return solution;
+}
+
+function upToDone(steps: SolveStep[], isDone: (e: Expr) => boolean): SolveStep[] {
+  const at = steps.findIndex((s) => isDone(s.expr));
+  return at < 0 ? steps : steps.slice(0, at + 1);
 }
 
 /** The simplest SOP or POS form (whichever has fewer variable occurrences): the answer a solution ends at. */
@@ -954,4 +1100,202 @@ export function simplestForm(e: Expr): Expr {
 /** The next line from `current`, or null when it is already fully simplified (or no step was found). */
 export function nextStep(current: Expr): SolveStep | null {
   return solveSimplification(current).steps[0] ?? null;
+}
+
+// ---------------------------------------------------------------- several ways to the same answer
+
+export type WayId = 'laws' | 'multiply-out' | 'basic-laws' | 'standard-form';
+
+export interface Way {
+  id: WayId;
+  solution: Solution;
+}
+
+/**
+ * Different correct routes to a simplest answer. There is rarely only one way
+ * to simplify an expression, and a student's own way may be any of these:
+ *  - spotting shortcuts as they come up;
+ *  - open every bracket first, then tidy up;
+ *  - only the basic laws (no Redundancy law, which some students have to prove);
+ *  - write every term out in full (the standard form), then combine pairs.
+ * Routes that turn out to be the same are listed once, shortest first.
+ */
+export function waysToSolve(start: Expr, options: SolveOptions = {}): Way[] {
+  const timeLimit = options.timeLimit ?? 1500;
+  const target = options.target ?? 'fewest';
+  const first = solveSimplification(start, { target });
+  const ways: Way[] = [{ id: 'laws', solution: first }];
+  if (first.steps.length === 0) return ways;
+  const vars = variablesOf(start);
+  const goal = goalFor(start, vars, target);
+  const seen = new Set([first.steps.map((s) => key(s.expr)).join('|')]);
+  const offer = (id: WayId, moves: Move[] | null, maxLines: number) => {
+    if (!moves || moves.length === 0 || moves.length > maxLines) return;
+    const steps = checked(start, moves, now() + timeLimit);
+    if (!steps || steps.length > maxLines) return;
+    const last = steps[steps.length - 1]?.expr;
+    const k = steps.map((s) => key(s.expr)).join('|');
+    if (!last || !goal.isDone(last) || seen.has(k)) return;
+    seen.add(k);
+    ways.push({ id, solution: { steps, complete: true, method: id === 'standard-form' ? 'standard-form' : 'search' } });
+  };
+  const outer: Junction = target === 'pos' ? 'and' : 'or';
+
+  // Open every bracket (and break every long bar) first.
+  if (!isTwoLevelForm(start, outer)) {
+    const moves: Move[] = [];
+    let cur = norm(start);
+    for (let guard = 0; guard < 40; guard++) {
+      const m = [doubleComplement, notConstant, xorRules, deMorgan, toTwoLevel(outer)].map((fn) => everywhere(cur, fn)).find((x) => x !== null);
+      if (!m || literalCount(m.expr) > 60) break;
+      moves.push(m);
+      cur = m.expr;
+    }
+    const rest = goal.isDone(cur) ? [] : search(cur, vars, goal, 600, now() + 0.4 * timeLimit);
+    offer('multiply-out', rest && [...moves, ...rest], 24);
+  }
+
+  if (first.steps.some((s) => s.law === 'Redundancy law')) {
+    const tidy = TIDY.filter((fn) => fn !== redundancy);
+    offer('basic-laws', search(norm(start), vars, goal, 1500, now() + 0.6 * timeLimit, 1, tidy), 24);
+  }
+
+  if (vars.length >= 2 && vars.length <= 4) {
+    const full = standardForm(start, vars, () => false, outer, { full: true });
+    const end = full[full.length - 1]?.expr;
+    if (end && full.length > 0) {
+      const rest = goal.isDone(end) ? [] : search(end, vars, goal, 400, now() + 0.3 * timeLimit);
+      offer('standard-form', rest && [...full, ...rest], 24);
+    }
+  }
+  return ways.sort((a, b) => Number(b.solution.complete) - Number(a.solution.complete) || a.solution.steps.length - b.solution.steps.length);
+}
+
+// ---------------------------------------------------------------- proofs
+
+export type Proof =
+  | { equal: false; counterexample: Env; left: Bit; right: Bit }
+  /** One side worked until it becomes the other, as an exam answer is laid out. */
+  | { equal: true; kind: 'direct'; from: 'left' | 'right'; steps: SolveStep[] }
+  /** Both sides worked until they reach the same line. */
+  | { equal: true; kind: 'meet'; left: SolveStep[]; right: SolveStep[] }
+  /** The two sides differ only in order or brackets. */
+  | { equal: true; kind: 'same' }
+  /** True for every input, but no proof by laws was found in time. */
+  | { equal: true; kind: 'table-only' };
+
+/** Groups of rows for each term of an SOP (or POS), so the standard form can be steered to exactly that answer. */
+function coverFrom(target: Expr, vars: readonly string[], outer: Junction): Implicant[] | null {
+  if (target.type === 'const') return null;
+  const n = vars.length;
+  const out: Implicant[] = [];
+  for (const t of termsOf(norm(target), outer)) {
+    const lits = literalsOfTerm(t, dualOf(outer));
+    if (!lits || new Set(lits.map((l) => l.name)).size !== lits.length) return null;
+    let value = 0;
+    let mask = 0;
+    vars.forEach((name, k) => {
+      const bit = 1 << (n - 1 - k);
+      const lit = lits.find((l) => l.name === name);
+      if (!lit) mask |= bit;
+      else if (lit.positive === (outer === 'or')) value |= bit;
+    });
+    const covers = Array.from({ length: 2 ** n }, (_, m) => m).filter((m) => (m & ~mask) === value);
+    if (out.some((o) => o.value === value && o.mask === mask)) return null;
+    out.push({ value, mask, covers });
+  }
+  return out;
+}
+
+/** The tidying laws without the Redundancy law, which some questions ask students to prove. */
+const BASIC = TIDY.filter((fn) => fn !== redundancy);
+
+/** Lines from `from` that end at exactly `to`. */
+function reach(from: Expr, to: Expr, vars: string[], method: 'search' | 'groups' | 'simplify', timeLimit: number, basic = false): SolveStep[] | null {
+  const until = now() + timeLimit;
+  const goalKey = key(to);
+  const goal: Goal = { best: literalCount(to), isDone: (e) => key(e) === goalKey, target: norm(to) };
+  const accept = (steps: SolveStep[] | null) => {
+    if (!steps || steps.length === 0) return null;
+    const cut = upToDone(steps, goal.isDone);
+    const last = cut[cut.length - 1] as SolveStep;
+    // End on the line exactly as the question writes it.
+    return goal.isDone(last.expr) ? [...cut.slice(0, -1), { ...last, expr: to }] : null;
+  };
+  if (method === 'search') {
+    const moves = basic ? search(norm(from), vars, goal, 900, until, 1, BASIC) : search(norm(from), vars, goal, 300, until, 1);
+    return moves && accept(checked(from, moves, until + timeLimit));
+  }
+  if (method === 'simplify') {
+    for (const target of ['sop', 'pos', 'fewest'] as const) {
+      const done = accept(solveSimplification(from, { target, timeLimit }).steps);
+      if (done) return done;
+    }
+    return null;
+  }
+  // Write out every row, then combine the rows into exactly the groups the target is made of.
+  const options = (['or', 'and'] as const).flatMap((outer) => {
+    if (!isTwoLevelForm(to, outer)) return [];
+    const cover = coverFrom(to, vars, outer);
+    const steps = cover && accept(checked(from, standardForm(from, vars, goal.isDone, outer, { cover, full: basic }), until));
+    return steps ? [steps] : [];
+  });
+  return options.sort((a, b) => a.length - b.length)[0] ?? null;
+}
+
+/** The same lines read from the last to the first. Every law works in both directions. */
+function reversed(start: Expr, steps: readonly SolveStep[]): SolveStep[] {
+  return steps
+    .map((s, i): SolveStep => {
+      const changes = s.changes.map((c) => ({ from: c.to, to: c.from }));
+      const shown = changes.map((c) => `[[${toText(c.from)} = ${toText(c.to)}]]`);
+      return { ...s, expr: i === 0 ? start : (steps[i - 1] as SolveStep).expr, changes, backwards: true, note: `Use the law from right to left: ${shown.join(shown.length > 2 ? ', ' : ' and ')}.`, hint: `Use the ${s.law} from right to left.` };
+    })
+    .reverse();
+}
+
+/** The most lines read backwards at the end of a proof; more than this is hard to follow. */
+const MAX_BACKWARDS = 3;
+
+/**
+ * Prove that two expressions are equal with the laws, or show a row where they
+ * differ. A one-sided proof is preferred (left to right, or right to left when
+ * that is clearly shorter, which is also a valid proof); otherwise both sides
+ * are worked until they meet at the same simplest line.
+ */
+export function prove(left: Expr, right: Expr, options: { timeLimit?: number; withoutRedundancy?: boolean } = {}): Proof {
+  const slice = (options.timeLimit ?? 2000) / 8;
+  const basic = options.withoutRedundancy ?? false;
+  const same = equivalent(left, right);
+  if (!same.equivalent) return { equal: false, counterexample: same.counterexample, left: same.left, right: same.right };
+  if (key(left) === key(right)) return { equal: true, kind: 'same' };
+  const vars = [...new Set([...variablesOf(left), ...variablesOf(right)])].sort(compareVariables);
+
+  const found: { proof: Extract<Proof, { kind: 'direct' }>; cost: number }[] = [];
+  // Brackets inside brackets are hard to follow and easy to copy wrongly, so such a line counts double.
+  const effort = (steps: SolveStep[]) => steps.reduce((n, s) => n + 1 + (isTidy(s.expr) ? 0 : 1) + (s.backwards ? 1 : 0), 0);
+  const offer = (from: 'left' | 'right', steps: SolveStep[] | null) => {
+    if (steps) found.push({ proof: { equal: true, kind: 'direct', from, steps }, cost: effort(steps) + (from === 'right' ? 3 : 0) });
+  };
+  offer('left', reach(left, right, vars, 'search', slice * (basic ? 2 : 1), basic));
+  if (!found.some((f) => f.cost <= 4)) {
+    offer('left', reach(left, right, vars, 'groups', slice * 2, basic));
+    offer('right', reach(right, left, vars, 'search', slice, basic));
+  }
+  if (!found.some((f) => f.cost <= 6)) {
+    // Work both sides to one simplest line. Both must reach the same one, as there can be several.
+    const outputs = outputsOf(left, vars);
+    for (const middle of [minimalSOP(outputs, vars), minimalPOS(outputs, vars)]) {
+      const to = (side: Expr) => (key(side) === key(middle) ? [] : ((basic ? null : reach(side, middle, vars, 'simplify', slice * 4)) ?? reach(side, middle, vars, 'groups', slice * 2, basic)));
+      const l = to(left);
+      const r = l && to(right);
+      if (!l || !r) continue;
+      if (r.length <= MAX_BACKWARDS) offer('left', [...l, ...reversed(right, r)]);
+      else if (l.length <= MAX_BACKWARDS) offer('right', [...r, ...reversed(left, l)]);
+      else if (found.length === 0) return { equal: true, kind: 'meet', left: l, right: r };
+      break;
+    }
+  }
+  if (found.length === 0) offer('right', reach(right, left, vars, 'groups', slice * 2, basic));
+  return found.sort((a, b) => a.cost - b.cost)[0]?.proof ?? { equal: true, kind: 'table-only' };
 }

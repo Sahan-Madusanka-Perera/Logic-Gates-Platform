@@ -34,8 +34,7 @@ export default function PracticePage() {
     <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 md:pt-10">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <p className="eyebrow">Practice</p>
-          <h1 className="font-display text-3xl sm:text-4xl">Practise until it is automatic</h1>
+          <h1 className="font-display text-3xl sm:text-4xl">Practice</h1>
           <p className="text-ink-2">{QUESTIONS.length} original questions. You get hints when you ask, and a worked solution whenever you need it.</p>
         </div>
         <div className="rounded-xl border border-line bg-surface px-4 py-3 text-sm" aria-label="Today's goal">
@@ -47,6 +46,18 @@ export default function PracticePage() {
           </div>
         </div>
       </header>
+
+      <nav aria-label="More practice" className="tabs mb-8 md:hidden">
+        {[
+          ['/exam', 'Exam paper'],
+          ['/progress', 'My progress'],
+          ['/diagnostic', 'Find my level'],
+        ].map(([to, label]) => (
+          <Link key={to} to={to as string} className="tab flex items-center justify-center text-center">
+            {label}
+          </Link>
+        ))}
+      </nav>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Practice modes">
         <ModeCard to="/practice/session?mode=rapid" title="Rapid fire" text="10 quick questions from every topic — gates, outputs and recall." tag="~5 min" />

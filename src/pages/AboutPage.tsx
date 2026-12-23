@@ -11,7 +11,6 @@ export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6 md:pt-10">
       <header className="mb-8 space-y-2">
-        <p className="eyebrow">About</p>
         <h1 className="font-display text-3xl sm:text-4xl">About the Logic Gates Learning Lab</h1>
         <p className="text-lg text-ink-2">A free, interactive study aid for the logic-gates unit of GCE Advanced Level ICT in Sri Lanka.</p>
       </header>
@@ -49,13 +48,13 @@ export default function AboutPage() {
           <p>
             Every question was written for this lab and is labelled “Original question”. The “Level 1–6” labels are this lab’s own learning levels, not official examination categories. Answers are never typed in by hand where they can be computed: truth tables, circuit outputs, K-map cells, latch states and expression equivalence are all worked out by one logic engine, and an automated test checks every question in the bank against it.
           </p>
-          <p>Notation follows the notes: a bar (shown as an overline) for NOT, a dot for AND, + for OR and ⊕ for XOR. When typing, you can use A′ or ~A for NOT and AB or A.B for AND. Don’t-care conditions in K-maps are marked “not in syllabus” in the notes, so they are not used.</p>
+          <p>Notation follows the notes: a bar (shown as an overline) for NOT, a dot for AND, + for OR and ⊕ for XOR. When typing, you can use A′ or ~A for NOT and AB or A.B for AND. Don’t-care conditions in K-maps are marked “not in syllabus” in the notes, so no lesson or question uses them. The K-map page offers them as an extra, because some tutors teach them.</p>
         </section>
 
         <section>
           <h2>Privacy</h2>
           <p>
-            There is no account, no sign-in, no advertising and no analytics. Your progress (lessons, answers, XP, settings) is stored only in your browser’s local storage on this device. Nothing is sent to a server. You can download, import or delete it on the{' '}
+            There is no account, no sign-in and no advertising. Your progress (lessons, answers, XP, settings) and everything you type into the solver stay in your browser on this device. The live site counts page visits with Vercel Web Analytics, which uses no cookies and does not identify you. Only the page is counted, never the question you typed. You can download, import or delete it on the{' '}
             <Link to="/progress">progress page</Link>. Clearing your browser data also deletes it.
           </p>
         </section>

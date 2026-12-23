@@ -1,17 +1,21 @@
 # Logic Gates Learning Lab
 
 A free, interactive study aid for the **logic gates** unit of **GCE Advanced Level ICT (Sri Lanka)**.
-There's no account, no ads and no tracking. It works on phones and offline after the first visit.
+There's no account and no ads. It works on phones and offline after the first visit.
 
 * **14 lessons** that follow the order and notation of the teacher notes, from 0s and 1s to
   universal gates, Boolean laws, SOP/POS, Karnaugh maps, circuit design, adders, latches and ICs.
   Each lesson ends with a confidence check and a 5-question mastery check.
-* **Circuit Lab:** a circuit explorer with step-by-step evaluation; a circuit builder (tap or drag,
-  undo/redo, live validation, truth table, 8 build challenges such as "OR from NAND"); an
-  expression lab (truth table, circuit, standard and simplest SOP/POS, equivalence with a
-  counterexample, the notes' "peeling" method, step-by-step simplification where each step's law
-  is checked); and a K-map lab
-  with rule-by-rule grouping feedback.
+* **Start from zero:** the basic ideas in everyday words, for students who have never studied ICT.
+* **Solver:** type an expression, an equation to prove, a Σm/ΠM list or an output column. It gives
+  the answer, the working one law per line with a plain reason, other ways to do it, the K-map, the
+  truth table, and the circuit (also with only NAND or only NOR gates). Students can also write the
+  lines themselves and have each one checked.
+* **K-map:** fill it by tapping or typing; see every group with its reason and every equally simple
+  answer, or make the groups yourself with rule-by-rule feedback.
+* **The laws** on one page, in words and symbols, each proved by a truth table.
+* **Circuits:** ready-made circuits with step-by-step evaluation, and a circuit builder (tap or drag,
+  undo/redo, live validation, truth table, 8 build challenges such as "OR from NAND").
 * **147 original practice questions** at six learning levels, with graduated hints, worked
   solutions and targeted practice for 15 common mistakes.
 * **Diagnostic quiz**, **timed practice papers** (navigator, flags, auto-submit, review) and a
@@ -51,7 +55,7 @@ The build is a static site in `dist/`, so any static host works. The app uses cl
 * **Netlify / Cloudflare Pages:** build command `npm run build`, publish directory `dist`.
   `public/_redirects` (copied into `dist/`) already contains the fallback rule.
 * **Vercel:** same build settings. `vercel.json` already rewrites every path to `/index.html`, so
-  deep links such as `/lab/expression` load instead of returning 404.
+  deep links such as `/solve` load instead of returning 404.
 * **GitHub Pages or any sub-folder:** set the base path when building, and copy `index.html` to
   `404.html` so deep links work:
 
@@ -66,8 +70,10 @@ Serve over HTTPS (all the hosts above do) so the service worker can register.
 
 ## Privacy
 
-Progress is stored only in the browser's `localStorage` on the learner's device. Nothing is sent
-anywhere: there are no analytics, cookies, external fonts or API calls. Learners can download,
+Progress is stored only in the browser's `localStorage` on the learner's device. Questions
+typed into the solver are worked out in the browser and never sent. The live site counts page visits
+with Vercel Web Analytics (no cookies; the typed question is removed from the address before it is
+counted). There are no external fonts or API calls. Learners can download,
 import or delete their progress on the progress page.
 
 ## Documentation

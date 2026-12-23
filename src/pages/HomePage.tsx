@@ -1,57 +1,70 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { type FormEvent, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useTitle } from '@/app/useTitle';
-import { GateShape } from '@/components/gates/GateSymbol';
-import { gateGeometry } from '@/components/gates/geometry';
-import { IconArrowRight, IconCheck, IconExam, IconLab, IconPractice } from '@/components/icons';
-import { Lamp, SignalToggle } from '@/components/signals';
+import { ExprView } from '@/components/expr/ExprView';
+import { IconArrowRight, IconCheck } from '@/components/icons';
 import { MODULES } from '@/content/curriculum';
 import { QUESTIONS } from '@/data/questions';
-import { evaluateGate } from '@/lib/logic/gates';
-import { gateReason } from '@/lib/logic/explain';
-import type { Bit, GateType } from '@/lib/logic/types';
-import { allModuleStats, MASTERY_LABEL, overallProgress, recommendations } from '@/lib/progress/analytics';
+import { allModuleStats, overallProgress, recommendations } from '@/lib/progress/analytics';
 import { useProgress } from '@/lib/progress/store';
 
-const HERO_GATES: GateType[] = ['AND', 'OR', 'XOR', 'NAND'];
+const TRY = ["AB + AB'", "(A + B)'(A' + B)", 'F(A,B,C) = Σm(1,3,5,7)'];
 
-/** The first thing on the page is a working gate, not a picture of one. */
-function HeroBench() {
-  const [gate, setGate] = useState<GateType>('XOR');
-  const [a, setA] = useState<Bit>(1);
-  const [b, setB] = useState<Bit>(0);
-  const out = evaluateGate(gate, [a, b]);
-  const geo = gateGeometry(gate, 2);
+/** A finished answer, so that a visitor sees what the solver gives before typing. */
+const SAMPLE: { expr: string; law: string }[] = [
+  { expr: "A.B + A.B'", law: 'Question' },
+  { expr: "A.(B + B')", law: 'Distributive law' },
+  { expr: 'A.1', law: 'Complement law' },
+  { expr: 'A', law: 'Identity law' },
+];
+
+function AskBox() {
+  const [q, setQ] = useState('');
+  const navigate = useNavigate();
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    navigate(q.trim() ? `/solve?q=${encodeURIComponent(q.trim())}` : '/solve');
+  };
   return (
-    <div className="card bench-grid space-y-4 p-4 sm:p-5" aria-label="Try a logic gate">
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Gate">
-        {HERO_GATES.map((g) => (
-          <button key={g} type="button" role="radio" aria-checked={g === gate} onClick={() => setGate(g)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${g === gate ? 'bg-ink text-paper' : 'border border-line-strong bg-surface text-ink-2'}`}>
-            {g}
-          </button>
+    <form onSubmit={go} className="space-y-3">
+      <label htmlFor="ask" className="block text-lg font-semibold">
+        Stuck on a question? Type it here.
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          id="ask"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="AB + A'C + BC"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-lg border-2 border-transparent bg-surface px-4 py-3 font-mono text-xl text-ink placeholder:text-ink-3 focus:border-hi focus:outline-none focus:ring-4 focus:ring-hi/50"
+        />
+        <button type="submit" className="btn bg-hi px-7 text-lg text-[#1d1400] hover:brightness-95">
+          Solve it
+        </button>
+      </div>
+      <p className="flex flex-wrap items-center gap-x-4 text-cover-ink-2">
+        <span>For example:</span>
+        {TRY.map((t) => (
+          <Link key={t} to={`/solve?q=${encodeURIComponent(t)}`} className="inline-flex min-h-9 items-center font-mono text-cover-ink underline underline-offset-4">
+            {t}
+          </Link>
         ))}
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <SignalToggle label="A" value={a} onChange={setA} size="sm" />
-          <SignalToggle label="B" value={b} onChange={setB} size="sm" />
-        </div>
-        <svg viewBox={`-14 -8 ${geo.width + 22} ${geo.height + 16}`} width={150} role="img" aria-label={`${gate} gate: A = ${a}, B = ${b}, output ${out}`}>
-          <g transform="translate(-10 0)">
-            {[a, b].map((v, k) => (
-              <line key={k} x1={0} x2={10} y1={geo.inputPins[k]?.y} y2={geo.inputPins[k]?.y} stroke={v === 1 ? 'var(--hi)' : 'var(--lo)'} strokeWidth={v === 1 ? 3 : 2} strokeDasharray={v === 1 ? undefined : '5 4'} />
-            ))}
-          </g>
-          <GateShape gate={gate} inputValues={[a, b]} output={out} />
-        </svg>
-        <Lamp value={out} size={56} />
-      </div>
-      <p className="text-sm text-ink-2" aria-live="polite">
-        {gateReason(gate, [a, b], out)}
       </p>
-    </div>
+    </form>
   );
 }
+
+const TOOLS = [
+  { to: '/kmap', name: 'K-map', does: 'Fill in a map and see the best groups, with the reason for each one.' },
+  { to: '/lab/builder', name: 'Circuit builder', does: 'Drag gates, join wires, switch the inputs and check your circuit.' },
+  { to: '/laws', name: 'The laws', does: 'All the Boolean laws on one page, in words and in symbols.' },
+  { to: '/practice', name: 'Practice', does: `${QUESTIONS.length} questions, by topic or by level, with worked answers.` },
+  { to: '/exam', name: 'Exam paper', does: 'A mixed paper with a timer and a full review at the end.' },
+];
 
 export default function HomePage() {
   useTitle('');
@@ -60,137 +73,135 @@ export default function HomePage() {
   const overall = overallProgress(progress);
   const started = progress.attempts.length > 0 || Object.keys(progress.lessons).length > 0;
   const recs = recommendations(progress, 3);
-  const firstOpen = stats.find((s) => !s.completed);
-  const continueTo = firstOpen ? `/learn/${firstOpen.module}` : '/practice';
-  const stages = [...new Set(MODULES.map((m) => m.stage))];
+  const next = MODULES.find((m) => !stats.find((s) => s.module === m.id)?.completed);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 md:pt-14">
-      <section className="grid items-center gap-8 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <p className="eyebrow">GCE A/L ICT · Unit 4 · Logic gates</p>
-          <h1 className="font-display text-4xl leading-[1.08] sm:text-5xl">Understand logic gates by switching them on.</h1>
-          <p className="max-w-xl text-lg text-ink-2">
-            Fourteen short lessons, a circuit lab and {QUESTIONS.length} original practice questions — from your first truth table to adders, latches and K-maps. Free, no account, and it works offline.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <Link to={started ? continueTo : '/learn/foundations'} className="btn btn-primary">
-              {started ? 'Continue learning' : 'Start learning'} <IconArrowRight size={18} />
-            </Link>
-            <Link to="/diagnostic" className="btn btn-secondary">
-              Test my knowledge
-            </Link>
+    <div>
+      <section className="bg-cover text-cover-ink">
+        <div className="mx-auto grid max-w-6xl items-center gap-x-12 gap-y-8 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="space-y-7">
+            <div className="space-y-3">
+              <h1 className="text-[2.6rem] leading-[1.05] sm:text-6xl">Logic gates, from zero to the exam</h1>
+              <p className="max-w-[52ch] text-lg text-cover-ink-2">For A/L ICT students from every stream. If you have never studied ICT, start at the beginning. If you have a hard question, ask it now.</p>
+            </div>
+            <AskBox />
           </div>
-          <p className="text-sm text-ink-3">Not sure where to start? The 12-question diagnostic suggests a starting lesson.</p>
+          <figure className="hidden lg:block">
+            <ol className="book text-ink" aria-label="An example solution">
+              {SAMPLE.map((s, i) => (
+                <li key={s.expr} className="flex items-baseline justify-between gap-4">
+                  <span className="book-n" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className="text-2xl">
+                    {i > 0 && <span className="mr-2 text-ink-3">=</span>}
+                    <span className={i === SAMPLE.length - 1 ? 'marked' : ''}>
+                      <ExprView expr={s.expr} />
+                    </span>
+                  </span>
+                  <span className={i === 0 ? 'text-ink-3' : 'font-semibold text-accent'}>{s.law}</span>
+                </li>
+              ))}
+            </ol>
+          </figure>
         </div>
-        <HeroBench />
       </section>
 
-      {started && (
-        <section className="mt-12 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" aria-labelledby="your-progress">
-          <div className="card space-y-3 p-5">
-            <h2 id="your-progress" className="font-display text-xl">
-              Your progress
+      <div className="mx-auto max-w-6xl space-y-14 px-4 pb-16 pt-10 sm:px-6">
+        {started ? (
+          <section aria-labelledby="your-progress" className="grid gap-8 md:grid-cols-2">
+            <div className="space-y-3">
+              <h2 id="your-progress" className="text-3xl">
+                Carry on
+              </h2>
+              <p>
+                You have finished {overall.completed} of {overall.total} lessons.
+              </p>
+              <div className="h-3 max-w-sm overflow-hidden rounded-sm bg-surface-3" aria-hidden="true">
+                <div className="h-full bg-ok" style={{ width: `${(100 * overall.completed) / overall.total}%` }} />
+              </div>
+              <Link to={next ? `/learn/${next.id}` : '/practice'} className="btn btn-primary">
+                Continue learning <IconArrowRight size={18} />
+              </Link>
+            </div>
+            <div>
+              <h3 className="text-xl">What to do next</h3>
+              <ul className="mt-2 divide-y divide-rule border-y border-rule">
+                {recs.map((r) => (
+                  <li key={r.id} className="py-2.5">
+                    <Link to={r.to} className="font-semibold text-accent underline-offset-2 hover:underline">
+                      {r.title}
+                    </Link>
+                    <p className="text-ink-2">{r.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : (
+          <section aria-labelledby="where" className="space-y-4">
+            <h2 id="where" className="text-3xl">
+              Where are you now?
             </h2>
-            <dl className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-xl bg-surface-2 p-3">
-                <dt className="text-xs text-ink-2">Lessons done</dt>
-                <dd className="font-mono text-2xl font-semibold">
-                  {overall.completed}/{overall.total}
-                </dd>
-              </div>
-              <div className="rounded-xl bg-surface-2 p-3">
-                <dt className="text-xs text-ink-2">Mastered</dt>
-                <dd className="font-mono text-2xl font-semibold">{overall.mastered}</dd>
-              </div>
-              <div className="rounded-xl bg-surface-2 p-3">
-                <dt className="text-xs text-ink-2">XP</dt>
-                <dd className="font-mono text-2xl font-semibold">{progress.xp}</dd>
-              </div>
-            </dl>
-            <Link to="/progress" className="inline-flex items-center gap-1 text-sm font-semibold text-accent underline-offset-2 hover:underline">
-              See details <IconArrowRight size={16} />
-            </Link>
-          </div>
-          <div className="card space-y-3 p-5">
-            <h2 className="font-display text-xl">Suggested next</h2>
-            <ul className="space-y-2">
-              {recs.map((r) => (
-                <li key={r.id} className="rounded-xl border border-line p-3">
-                  <Link to={r.to} className="font-semibold text-accent underline-offset-2 hover:underline">
-                    {r.title}
+            <ul className="grid gap-4 md:grid-cols-3">
+              {[
+                { to: '/start', title: 'I know nothing about this', text: 'Ten minutes, in everyday words. No ICT needed.', go: 'Start from zero' },
+                { to: '/learn', title: 'I am learning it in class', text: '14 short lessons in the same order as the notes.', go: 'Open the lessons' },
+                { to: '/diagnostic', title: 'I have studied it already', text: '12 questions to find out what you should revise.', go: 'Test my knowledge' },
+              ].map((c, i) => (
+                <li key={c.to} className={`flex flex-col gap-2 rounded-lg border-[1.5px] p-5 ${i === 0 ? 'border-hi-strong bg-hi-soft' : 'border-line-strong bg-surface'}`}>
+                  <h3 className="text-xl">{c.title}</h3>
+                  <p className="flex-1">{c.text}</p>
+                  <Link to={c.to} className={`btn mt-2 ${i === 0 ? 'btn-primary' : 'btn-secondary'}`}>
+                    {c.go}
                   </Link>
-                  <p className="text-sm text-ink-2">Why: {r.reason}</p>
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="path-title" className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div>
+            <h2 id="path-title" className="text-3xl">
+              The 14 lessons
+            </h2>
+            <ol className="mt-3 divide-y divide-rule border-y border-rule">
+              {MODULES.map((m) => {
+                const st = stats.find((s) => s.module === m.id);
+                return (
+                  <li key={m.id}>
+                    <Link to={`/learn/${m.id}`} className="flex min-h-12 items-center gap-4 px-1 py-2 hover:bg-surface-2">
+                      <span className="w-7 shrink-0 text-right font-semibold tabular-nums text-ink-3">{m.number}</span>
+                      <span className="min-w-0 flex-1 text-lg font-semibold">{m.title}</span>
+                      {st?.completed ? <IconCheck size={20} className="shrink-0 text-ok" aria-label="completed" /> : <span className="shrink-0 text-ink-3">{m.minutes} min</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <div>
+            <h2 className="text-3xl">Tools</h2>
+            <ul className="mt-3 divide-y divide-rule border-y border-rule">
+              {TOOLS.map((t) => (
+                <li key={t.to}>
+                  <Link to={t.to} className="block px-1 py-3 hover:bg-surface-2">
+                    <span className="block text-lg font-semibold text-accent">{t.name}</span>
+                    <span className="text-ink-2">{t.does}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 text-ink-2">
+              Free, with no account, and it works offline after your first visit. The lessons follow a set of A/L teacher notes, and every question is original.{' '}
+              <Link to="/about" className="font-semibold text-accent underline underline-offset-2">
+                Sources and coverage
+              </Link>
+            </p>
           </div>
         </section>
-      )}
-
-      <section className="mt-14 space-y-6" aria-labelledby="path-title">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="eyebrow">The learning path</p>
-            <h2 id="path-title" className="font-display text-3xl">
-              From 0 and 1 to memory
-            </h2>
-          </div>
-          <Link to="/learn" className="btn btn-secondary btn-sm">
-            All lessons
-          </Link>
-        </div>
-        <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {stages.map((stage) => (
-            <li key={stage} className="space-y-2">
-              <p className="text-sm font-semibold text-ink-2">{stage}</p>
-              <ul className="space-y-1.5">
-                {MODULES.filter((m) => m.stage === stage).map((m) => {
-                  const st = stats.find((s) => s.module === m.id);
-                  return (
-                    <li key={m.id}>
-                      <Link to={`/learn/${m.id}`} className="flex items-start gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm hover:border-line-strong">
-                        <span className="mt-0.5 font-mono text-xs text-ink-3">{String(m.number).padStart(2, '0')}</span>
-                        <span className="min-w-0 flex-1 font-semibold">{m.title}</span>
-                        {st?.completed && <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" aria-label="completed" />}
-                        {st && st.level !== 'not-started' && !st.completed && <span className="sr-only">{MASTERY_LABEL[st.level]}</span>}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="mt-14 grid gap-4 md:grid-cols-3" aria-label="Other ways to learn">
-        <Link to="/lab" className="card group space-y-2 p-5 hover:border-line-strong">
-          <IconLab size={26} className="text-accent" />
-          <h3 className="font-display text-xl">Circuit Lab</h3>
-          <p className="text-sm text-ink-2">Build circuits gate by gate, type an expression to see its circuit and simplest form, or group cells on a K-map.</p>
-        </Link>
-        <Link to="/practice" className="card group space-y-2 p-5 hover:border-line-strong">
-          <IconPractice size={26} className="text-accent" />
-          <h3 className="font-display text-xl">Practice</h3>
-          <p className="text-sm text-ink-2">Rapid-fire rounds, practice by topic or level, and sessions that target the mistakes you actually make.</p>
-        </Link>
-        <Link to="/exam" className="card group space-y-2 p-5 hover:border-line-strong">
-          <IconExam size={26} className="text-accent" />
-          <h3 className="font-display text-xl">Exam practice</h3>
-          <p className="text-sm text-ink-2">A mixed paper with an optional timer, flags and a full review with worked solutions afterwards.</p>
-        </Link>
-      </section>
-
-      <section className="mt-14 rounded-2xl border border-line bg-surface-2 p-5 text-sm text-ink-2 sm:p-6">
-        <h2 className="font-display text-lg text-ink">Built from the teacher notes, checked by an engine</h2>
-        <p className="mt-2 max-w-3xl">
-          The lessons follow a 77-page set of bilingual teacher notes for this unit. Every truth table, circuit value and answer check is computed by one tested logic engine. Questions are original practice written for this lab — no past-paper question is reproduced, but questions note the past papers that test the same skill.{' '}
-          <Link to="/about" className="font-semibold text-accent underline underline-offset-2">
-            Sources and coverage
-          </Link>
-        </p>
-      </section>
+      </div>
     </div>
   );
 }

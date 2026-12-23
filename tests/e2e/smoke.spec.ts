@@ -1,7 +1,7 @@
 import { MODULE_IDS } from '../../src/content/curriculum';
 import { expect, noHorizontalScroll, test } from './fixtures';
 
-const ROUTES = ['/', '/learn', '/lab', '/lab/builder', '/lab/expression', '/lab/kmap', '/practice', '/practice/session?mode=rapid', '/practice/session?mode=detective', '/exam', '/diagnostic', '/progress', '/about'];
+const ROUTES = ['/', '/start', '/laws', '/solve', '/solve?q=AB%2BAC', '/kmap', '/learn', '/lab', '/lab/builder', '/practice', '/practice/session?mode=rapid', '/practice/session?mode=detective', '/exam', '/diagnostic', '/progress', '/about'];
 
 test.describe('every page loads', () => {
   for (const path of ROUTES) {
@@ -19,6 +19,13 @@ test.describe('every page loads', () => {
       await expect(page.getByText('Mark lesson complete')).toBeVisible();
       await noHorizontalScroll(page);
     }
+  });
+
+  test('old addresses still work', async ({ page }) => {
+    await page.goto('/lab/expression');
+    await expect(page).toHaveURL(/\/solve$/);
+    await page.goto('/lab/kmap');
+    await expect(page).toHaveURL(/\/kmap$/);
   });
 
   test('unknown pages show a helpful 404', async ({ page }) => {
