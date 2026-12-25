@@ -1,3 +1,4 @@
+import { useSay } from '@/i18n';
 import type { Bit, GateType } from '@/lib/logic/types';
 import { gateGeometry } from './geometry';
 
@@ -55,13 +56,14 @@ export function GateShape({ gate, inputs = 2, x = 0, y = 0, inputValues, output,
 /** Standalone gate symbol for cards and option lists. */
 export function GateIcon({ gate, inputs = 2, size = 72, title }: { gate: GateType; inputs?: number; size?: number; title?: string }) {
   const g = gateGeometry(gate, inputs);
+  const say = useSay();
   const pad = 6;
   return (
     <svg
       width={size}
       height={(size * (g.height + pad * 2)) / (g.width + pad * 2)}
       viewBox={`${-pad} ${-pad} ${g.width + pad * 2} ${g.height + pad * 2}`}
-      {...(title === '' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': title ?? `${gate} gate symbol` })}
+      {...(title === '' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': title ?? say(`${gate} gate symbol`, `${gate} ද්වාරයේ සංකේතය`) })}
     >
       <GateShape gate={gate} inputs={inputs} />
     </svg>

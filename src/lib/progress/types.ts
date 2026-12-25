@@ -43,6 +43,8 @@ export interface DiagnosticRecord {
 }
 
 export interface Settings {
+  /** Language of the explanations. Gate names and expressions are the same in both. */
+  lang: 'en' | 'si';
   theme: 'system' | 'light' | 'dark';
   motion: 'system' | 'reduce' | 'full';
   andNotation: 'dot' | 'juxtapose';
@@ -66,7 +68,7 @@ export interface ProgressState {
   settings: Settings;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', motion: 'system', andNotation: 'dot', dailyGoal: 10 };
+export const DEFAULT_SETTINGS: Settings = { lang: 'en', theme: 'system', motion: 'system', andNotation: 'dot', dailyGoal: 10 };
 
 export function emptyProgress(now = Date.now()): ProgressState {
   return {

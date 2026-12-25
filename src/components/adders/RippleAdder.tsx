@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import { ScrollRegion } from '@/components/ScrollRegion';
 import { Signal, SignalToggle } from '@/components/signals';
 import { rippleAdder } from '@/content/circuits';
+import { useSay } from '@/i18n';
 import { evaluateCircuit } from '@/lib/logic/circuit';
 import type { Bit } from '@/lib/logic/types';
 
 /** n-bit ripple-carry adder (N p.61–62). The sums and carries come from evaluating the gate-level circuit. */
 export function RippleAdder({ bits = 4, onInteract }: { bits?: number; onInteract?: () => void }) {
+  const say = useSay();
   const circuit = useMemo(() => rippleAdder(bits), [bits]);
   const [a, setA] = useState<Bit[]>(() => Array.from({ length: bits }, (_, i) => (i === bits - 2 || i === bits - 3 ? 1 : 0) as Bit));
   const [b, setB] = useState<Bit[]>(() => Array.from({ length: bits }, (_, i) => (i >= bits - 2 ? 1 : 0) as Bit));
@@ -39,7 +41,7 @@ export function RippleAdder({ bits = 4, onInteract }: { bits?: number; onInterac
           return (
             <div key={which}>
               <p className="mb-1.5 text-sm font-semibold">
-                {which.toUpperCase()} = <span className="font-mono">{xs.join('')}</span> <span className="text-ink-3">({toNum(xs)} in decimal)</span>
+                {which.toUpperCase()} = <span className="font-mono">{xs.join('')}</span> <span className="text-ink-3">({say(`${toNum(xs)} in decimal`, `දශමයෙන් ${toNum(xs)}`)})</span>
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {xs.map((x, k) => (
@@ -50,12 +52,12 @@ export function RippleAdder({ bits = 4, onInteract }: { bits?: number; onInterac
           );
         })}
       </div>
-      <ScrollRegion label="Adder stages">
-        <div className="flex min-w-max gap-2" role="list" aria-label="Adder stages, most significant first">
+      <ScrollRegion label={say('Adder stages', 'ආකලක අදියර')}>
+        <div className="flex min-w-max gap-2" role="list" aria-label={say('Adder stages, most significant first', 'ආකලක අදියර, විශාලම බිටුවේ සිට')}>
           {Array.from({ length: bits }, (_, k) => bits - 1 - k).map((i) => (
             <div key={i} role="listitem" className="w-36 rounded-xl border border-line-strong bg-surface p-2.5 text-sm">
               <p className="font-semibold">
-                Bit {i}: {i === 0 ? 'half adder' : 'full adder'}
+                {say('Bit', 'බිටුව')} {i}: {i === 0 ? say('half adder', 'අර්ධ ආකලකය') : say('full adder', 'පූර්ණ ආකලකය')}
               </p>
               <dl className="mt-1.5 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
                 <dt className="text-ink-2">A{i}, B{i}</dt>
@@ -63,13 +65,13 @@ export function RippleAdder({ bits = 4, onInteract }: { bits?: number; onInterac
                   <Signal value={assignment[`A${i}`]} />
                   <Signal value={assignment[`B${i}`]} />
                 </dd>
-                <dt className="text-ink-2">carry in</dt>
-                <dd>{i === 0 ? <span className="text-ink-3">none</span> : <Signal value={carryInto(i)} />}</dd>
-                <dt className="text-ink-2">sum S{i}</dt>
+                <dt className="text-ink-2">{say('carry in', 'Carry in')}</dt>
+                <dd>{i === 0 ? <span className="text-ink-3">{say('none', 'නැත')}</span> : <Signal value={carryInto(i)} />}</dd>
+                <dt className="text-ink-2">{say('sum', 'එකතුව')} S{i}</dt>
                 <dd>
                   <Signal value={sum[i]} />
                 </dd>
-                <dt className="text-ink-2">carry out</dt>
+                <dt className="text-ink-2">{say('carry out', 'Carry out')}</dt>
                 <dd>
                   <Signal value={carryOut(i)} />
                 </dd>
@@ -82,7 +84,7 @@ export function RippleAdder({ bits = 4, onInteract }: { bits?: number; onInterac
         {a.join('')} + {b.join('')} = {cout}
         {[...sum].reverse().join('')} <span className="font-sans text-sm text-ink-2">({toNum(a)} + {toNum(b)} = {total})</span>
       </p>
-      <p className="text-sm text-ink-2">Each carry out becomes the next stage&apos;s carry in — it “ripples” from bit 0 to the left. The final carry out is the extra bit at the front of the answer.</p>
+      <p className="text-sm text-ink-2">{say("Each carry out becomes the next stage's carry in — it “ripples” from bit 0 to the left. The final carry out is the extra bit at the front of the answer.", 'එක් එක් අදියරේ Carry out ඊළඟ අදියරේ Carry in වේ. එය බිටු 0 සිට වමට රැල්ලක් මෙන් යයි. අවසාන Carry out පිළිතුරේ මුලට එන අමතර බිටුවයි.')}</p>
     </div>
   );
 }

@@ -126,6 +126,12 @@ the update bar; the page never reloads by itself on first install.
 
 ## Adding content
 
+* **Sinhala:** short text is written beside the English, `say('English', 'සිංහල')` with `useSay()` from
+  `src/i18n`. Long text is in `src/content/si/`, and the solver's sentences are in `*.si.ts` files in
+  `src/lib/logic`. In `src/content/si/lessons.ts` the texts of a section are in the same order as its
+  blocks. `tests/unit/sinhala.test.ts` fails if a text is missing or if its expressions differ from
+  the English. Put `lang="en"` around text that stays English. Pages with no Sinhala yet are listed in
+  `ENGLISH_ONLY` in `src/app/Layout.tsx`.
 * **A question:** add it to a file in `src/data/questions/`. Give it a unique id, module,
   objective and level, and use `[[...]]` for expressions in rich text. Then run `npm test`: the
   question-bank tests check it parses, that the engine marks its answer correct, that hints and a

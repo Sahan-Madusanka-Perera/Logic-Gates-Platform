@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useSay } from '@/i18n';
 import { evaluateGate } from '@/lib/logic/gates';
 import type { Bit, GateType } from '@/lib/logic/types';
 
@@ -9,11 +10,12 @@ import type { Bit, GateType } from '@/lib/logic/types';
 export function VennDiagram({ gate, a, b, size = 260 }: { gate: GateType; a?: Bit; b?: Bit; size?: number }) {
   const id = useId().replace(/:/g, '');
   const out = (x: Bit, y: Bit) => evaluateGate(gate, gate === 'NOT' || gate === 'BUFFER' ? [x] : [x, y]);
+  const say = useSay();
   const regions: { key: string; x: Bit; y: Bit; label: string }[] = [
-    { key: 'none', x: 0, y: 0, label: 'neither A nor B' },
-    { key: 'a', x: 1, y: 0, label: 'A only' },
-    { key: 'b', x: 0, y: 1, label: 'B only' },
-    { key: 'ab', x: 1, y: 1, label: 'A and B' },
+    { key: 'none', x: 0, y: 0, label: say('neither A nor B', 'A හෝ B නොවේ') },
+    { key: 'a', x: 1, y: 0, label: say('A only', 'A පමණක්') },
+    { key: 'b', x: 0, y: 1, label: say('B only', 'B පමණක්') },
+    { key: 'ab', x: 1, y: 1, label: say('A and B', 'A සහ B') },
   ];
   const shaded = regions.filter((r) => out(r.x, r.y) === 1).map((r) => r.label);
   const current = a !== undefined && b !== undefined ? regions.find((r) => r.x === a && r.y === b)?.key : undefined;
@@ -24,7 +26,7 @@ export function VennDiagram({ gate, a, b, size = 260 }: { gate: GateType; a?: Bi
   const cb = { cx: 135, cy: 65, r: 46 };
   return (
     <figure className="m-0">
-      <svg viewBox={`0 0 ${W} ${H}`} width={size} className="max-w-full" role="img" aria-label={`Venn diagram for ${gate}: shaded regions are ${shaded.join(', ') || 'none'}.`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={size} className="max-w-full" role="img" aria-label={say(`Venn diagram for ${gate}: shaded regions are ${shaded.join(', ') || 'none'}.`, `${gate} සඳහා වෙන් රූප සටහන. අඳුරු කළ ප්‍රදේශ: ${shaded.join(', ') || 'නැත'}.`)}>
         <defs>
           <pattern id={`hatch-${id}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="7" height="7" fill="var(--hi-soft)" />
@@ -62,7 +64,7 @@ export function VennDiagram({ gate, a, b, size = 260 }: { gate: GateType; a?: Bi
         <text x="154" y="24" fontSize="14" fontWeight="600" fill="var(--ink)" fontFamily="var(--font-display)">B</text>
       </svg>
       <figcaption className="mt-1 text-xs text-ink-2">
-        Shaded (striped) = output 1: {shaded.join(', ') || 'no region'}.{current && ' The dashed outline shows the region for the current inputs.'}
+        {say('Shaded (striped) = output 1:', 'ඉරි ඇඳි ප්‍රදේශ = ප්‍රතිදානය 1:')} {shaded.join(', ') || say('no region', 'ප්‍රදේශයක් නැත')}.{current && say(' The dashed outline shows the region for the current inputs.', ' කැඩි ඉරි සහිත දාරයෙන් දැන් ඇති ආදානවලට අදාළ ප්‍රදේශය පෙන්වයි.')}
       </figcaption>
     </figure>
   );

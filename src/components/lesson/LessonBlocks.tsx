@@ -17,39 +17,43 @@ import { circuitFromExpr, PRESET_CIRCUITS } from '@/content/circuits';
 import type { ModuleId } from '@/content/curriculum';
 import type { LessonBlock } from '@/content/lessons';
 import { MISCONCEPTIONS } from '@/content/misconceptions';
+import { MISTAKES_SI, PRESETS_SI } from '@/content/si/mistakes';
 import { questionById } from '@/data/questions';
+import { useLang, useSay } from '@/i18n';
 import { outputsOf, parseExpression } from '@/lib/logic/expression';
 import type { Bit } from '@/lib/logic/types';
 import { recordActivity } from '@/lib/progress/store';
 
 const TONES = {
-  tip: { cls: 'border-ok bg-ok-soft', label: 'Tip' },
-  warn: { cls: 'border-hi-strong bg-hi-soft', label: 'Watch out' },
-  exam: { cls: 'border-info bg-info-soft', label: 'Exam focus' },
-  note: { cls: 'border-line-strong bg-surface-2', label: 'Note' },
+  tip: { cls: 'border-ok bg-ok-soft', label: 'Tip', si: 'ඉඟිය' },
+  warn: { cls: 'border-hi-strong bg-hi-soft', label: 'Watch out', si: 'අවධානයට' },
+  exam: { cls: 'border-info bg-info-soft', label: 'Exam focus', si: 'විභාගයට' },
+  note: { cls: 'border-line-strong bg-surface-2', label: 'Note', si: 'සටහන' },
 } as const;
 
 function QuizBlock({ module, id, title, questions }: { module: ModuleId; id: string; title?: string; questions: string[] }) {
+  const say = useSay();
+  const name = title ?? say('Check your understanding', 'තේරුණාදැයි බලමු');
   const qs = useMemo(() => questions.map((q) => questionById(q)).filter((q) => q !== undefined), [questions]);
   const [index, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
   const [correct, setCorrect] = useState(0);
   const q = qs[index];
   return (
-    <section className="space-y-3" aria-label={title ?? 'Check your understanding'}>
+    <section className="space-y-3" aria-label={name}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="flex items-center gap-2 font-display text-lg">
-          <IconHint size={18} className="text-accent" /> {title ?? 'Check your understanding'}
+          <IconHint size={18} className="text-accent" /> {name}
         </h4>
         <span className="text-sm text-ink-3">
-          {finished ? `${correct} of ${qs.length} right first time` : `Question ${index + 1} of ${qs.length}`}
+          {finished ? say(`${correct} of ${qs.length} right first time`, `ප්‍රශ්න ${qs.length}න් ${correct}ක් පළමු වරම හරි`) : say(`Question ${index + 1} of ${qs.length}`, `ප්‍රශ්නය ${index + 1} / ${qs.length}`)}
         </span>
       </div>
       {finished ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4">
           <IconCheck size={20} className="text-ok" />
           <span>
-            Done — {correct} of {qs.length} right first time.
+            {say(`Done — ${correct} of ${qs.length} right first time.`, `අවසන් — ප්‍රශ්න ${qs.length}න් ${correct}ක් පළමු වරම හරි.`)}
           </span>
           <button
             type="button"
@@ -60,7 +64,7 @@ function QuizBlock({ module, id, title, questions }: { module: ModuleId; id: str
               setFinished(false);
             }}
           >
-            Try these again
+            {say('Try these again', 'නැවත උත්සාහ කරන්න')}
           </button>
         </div>
       ) : (
@@ -74,7 +78,7 @@ function QuizBlock({ module, id, title, questions }: { module: ModuleId; id: str
               if (o.correct) setCorrect((c) => c + 1);
               recordActivity(module, id);
             }}
-            nextLabel={index + 1 < qs.length ? 'Next question' : 'Finish'}
+            nextLabel={index + 1 < qs.length ? say('Next question', 'ඊළඟ ප්‍රශ්නය') : say('Finish', 'අවසන් කරන්න')}
             onNext={() => (index + 1 < qs.length ? setIndex(index + 1) : setFinished(true))}
           />
         )
@@ -84,10 +88,11 @@ function QuizBlock({ module, id, title, questions }: { module: ModuleId; id: str
 }
 
 function WorkedBlock({ module, id, title, steps, multi }: { module: ModuleId; id: string; title: string; steps: string[]; multi?: string[] }) {
+  const say = useSay();
   const [shown, setShown] = useState(1);
   return (
     <div className="card space-y-3 p-4 sm:p-5">
-      <p className="eyebrow">Worked example</p>
+      <p className="eyebrow">{say('Worked example', 'විසඳූ උදාහරණයක්')}</p>
       <h4 className="font-display text-lg">
         <RichInline text={title} multi={multi} />
       </h4>
@@ -111,7 +116,7 @@ function WorkedBlock({ module, id, title, steps, multi }: { module: ModuleId; id
               recordActivity(module, id);
             }}
           >
-            Next step <IconArrowRight size={16} />
+            {say('Next step', 'ඊළඟ පියවර')} <IconArrowRight size={16} />
           </button>
           <button
             type="button"
@@ -121,7 +126,7 @@ function WorkedBlock({ module, id, title, steps, multi }: { module: ModuleId; id
               recordActivity(module, id);
             }}
           >
-            Show all steps
+            {say('Show all steps', 'සියලු පියවර පෙන්වන්න')}
           </button>
         </div>
       )}
@@ -135,34 +140,36 @@ function KMapBlock({ module, id, expr, variables, group }: { module: ModuleId; i
 }
 
 export function MisconceptionCatalogue() {
+  const lang = useLang();
+  const say = useSay();
   return (
     <div className="space-y-4">
-      {MISCONCEPTIONS.map((m) => (
+      {MISCONCEPTIONS.map((m) => (lang === 'si' ? { ...m, ...MISTAKES_SI[m.id] } : m)).map((m) => (
         <article key={m.id} id={m.id} className="card scroll-mt-24 space-y-3 p-4 sm:p-5">
           <h3 className="flex items-start gap-2 font-display text-xl">
             <IconWarn size={20} className="mt-1 shrink-0 text-hi-strong" /> {m.title}
           </h3>
           <dl className="grid gap-3 text-[0.95rem] sm:grid-cols-2">
             <div className="rounded-xl border border-bad bg-bad-soft p-3">
-              <dt className="text-sm font-semibold text-bad">The mistake</dt>
+              <dt className="text-sm font-semibold text-bad">{say('The mistake', 'වරද')}</dt>
               <dd className="mt-1">
                 <RichInline text={m.wrong} />
               </dd>
             </div>
             <div className="rounded-xl border border-line bg-surface-2 p-3">
-              <dt className="text-sm font-semibold text-ink-2">Why it seems right</dt>
+              <dt className="text-sm font-semibold text-ink-2">{say('Why it seems right', 'හරි යැයි සිතෙන්නේ ඇයි')}</dt>
               <dd className="mt-1">
                 <RichInline text={m.plausible} />
               </dd>
             </div>
             <div className="rounded-xl border border-line bg-surface-2 p-3">
-              <dt className="text-sm font-semibold text-ink-2">Why it is wrong</dt>
+              <dt className="text-sm font-semibold text-ink-2">{say('Why it is wrong', 'වැරදි ඇයි')}</dt>
               <dd className="mt-1">
                 <RichInline text={m.problem} />
               </dd>
             </div>
             <div className="rounded-xl border border-ok bg-ok-soft p-3">
-              <dt className="text-sm font-semibold text-ok">The fix</dt>
+              <dt className="text-sm font-semibold text-ok">{say('The fix', 'නිවැරදි ක්‍රමය')}</dt>
               <dd className="mt-1">
                 <RichInline text={m.correct} />
               </dd>
@@ -170,10 +177,10 @@ export function MisconceptionCatalogue() {
           </dl>
           <div className="flex flex-wrap gap-2">
             <Link to={`/practice/session?misconception=${m.id}`} className="btn btn-primary btn-sm">
-              Practise this ({m.exercises.length} question{m.exercises.length === 1 ? '' : 's'})
+              {say(`Practise this (${m.exercises.length} question${m.exercises.length === 1 ? '' : 's'})`, `මෙය පුහුණු වන්න (ප්‍රශ්න ${m.exercises.length})`)}
             </Link>
             <Link to={`/learn/${m.lesson}`} className="btn btn-ghost btn-sm">
-              Revise the lesson
+              {say('Revise the lesson', 'පාඩම නැවත බලන්න')}
             </Link>
           </div>
         </article>
@@ -184,6 +191,7 @@ export function MisconceptionCatalogue() {
 
 /** Renders one lesson block. Interactive blocks record a lesson activity when used. */
 export function BlockView({ block: b, module, multi }: { block: LessonBlock; module: ModuleId; multi?: string[] }) {
+  const say = useSay();
   const touch = useCallback((id: string) => () => recordActivity(module, id), [module]);
   switch (b.kind) {
     case 'text':
@@ -193,7 +201,7 @@ export function BlockView({ block: b, module, multi }: { block: LessonBlock; mod
       return (
         <aside className={`rounded-xl border-l-4 border p-4 ${t.cls}`}>
           <p className="text-sm font-semibold">
-            {t.label}: {b.title}
+            {say(t.label, t.si)}: {b.title}
           </p>
           <RichText text={b.md} multi={multi} className="mt-1 text-[0.95rem]" />
         </aside>
@@ -222,7 +230,7 @@ export function BlockView({ block: b, module, multi }: { block: LessonBlock; mod
         <div className="space-y-2">
           {preset && (
             <p className="text-sm text-ink-2">
-              <span className="font-semibold text-ink">{preset.title}.</span> {preset.blurb}
+              <span className="font-semibold text-ink">{say(preset.title, PRESETS_SI[preset.id]?.title ?? preset.title)}.</span> {say(preset.blurb, PRESETS_SI[preset.id]?.blurb ?? preset.blurb)}
             </p>
           )}
           <CircuitExplorer circuit={circuit} multi={m} showGateColumns={b.showGateColumns ?? true} onInteract={touch(b.id)} />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { GateIcon } from '@/components/gates/GateSymbol';
 import { ScrollRegion } from '@/components/ScrollRegion';
 import { Lamp, SignalToggle } from '@/components/signals';
+import { useSay } from '@/i18n';
 import { evaluateGate } from '@/lib/logic/gates';
 import type { Bit, GateType } from '@/lib/logic/types';
 
@@ -60,6 +61,9 @@ export const CHIPS: Chip[] = [
   { id: 'CD4011', family: 'CMOS (4000 series)', gate: 'NAND', description: 'Quad 2-input NAND', gates: QUAD_4000, power: CMOS },
 ];
 
+const describeSi = (c: Chip) =>
+  c.gate === 'NOT' ? 'NOT ද්වාර හයක්' : `ආදාන දෙකේ ${c.gate} ද්වාර හතරක්${c.id === '7402' ? ' (ප්‍රතිදාන 1, 4, 10, 13 කකුල්වල)' : ''}`;
+
 /** Pin position in a top view with the notch on the left: pins 1–7 along the bottom, 8–14 along the top (right to left). */
 function pinPos(pin: number) {
   const W = 46;
@@ -68,6 +72,7 @@ function pinPos(pin: number) {
 }
 
 export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips?: string[]; onInteract?: () => void }) {
+  const say = useSay();
   const list = CHIPS.filter((c) => chips.includes(c.id));
   const [chipId, setChipId] = useState(list[0]?.id ?? '7400');
   const [gateIdx, setGateIdx] = useState(0);
@@ -86,7 +91,7 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex flex-wrap gap-1.5 border-b border-line p-3" role="radiogroup" aria-label="Choose an IC">
+      <div className="flex flex-wrap gap-1.5 border-b border-line p-3" role="radiogroup" aria-label={say('Choose an IC', 'IC එකක් තෝරන්න')}>
         {list.map((c) => (
           <button
             key={c.id}
@@ -110,15 +115,15 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
           <GateIcon gate={chip.gate} inputs={chip.gate === 'NOT' ? 1 : 2} size={64} />
           <div>
             <p className="font-display text-xl">
-              {chip.id}: {chip.description}
+              {chip.id}: {say(chip.description, describeSi(chip))}
             </p>
             <p className="text-sm text-ink-2">
-              {chip.family} · pin {chip.power.vcc} = {chip.power.vccName}, pin {chip.power.gnd} = {chip.power.gndName}
+              {chip.family} · {say('pin', 'කකුල')} {chip.power.vcc} = {chip.power.vccName}, {say('pin', 'කකුල')} {chip.power.gnd} = {chip.power.gndName}
             </p>
           </div>
         </div>
-        <ScrollRegion label="Pin-out diagram">
-          <svg viewBox="0 0 360 182" width={520} className="mx-auto block max-w-none sm:max-w-full" role="img" aria-label={`${chip.id} pin-out. Gate ${gateIdx + 1}: inputs on pins ${g.inputs.join(' and ')}, output on pin ${g.output}.`}>
+        <ScrollRegion label={say('Pin-out diagram', 'කකුල් සටහන')}>
+          <svg viewBox="0 0 360 182" width={520} className="mx-auto block max-w-none sm:max-w-full" role="img" aria-label={say(`${chip.id} pin-out. Gate ${gateIdx + 1}: inputs on pins ${g.inputs.join(' and ')}, output on pin ${g.output}.`, `${chip.id} කකුල් සටහන. ද්වාරය ${gateIdx + 1}: ආදාන කකුල් ${g.inputs.join(', ')}, ප්‍රතිදානය කකුල ${g.output}.`)}>
             <rect x={14} y={30} width={332} height={108} rx={8} fill="var(--ink)" />
             <path d="M14 70 A14 14 0 0 1 14 98" fill="var(--paper)" />
             <circle cx={34} cy={122} r={4} fill="var(--ink-3)" />
@@ -144,8 +149,8 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
             })}
           </svg>
         </ScrollRegion>
-        <p className="text-sm text-ink-2">Top view. Pin 1 is next to the notch (and the dot); pins are numbered anticlockwise. Highlighted pins belong to the selected gate.</p>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Choose a gate on the chip">
+        <p className="text-sm text-ink-2">{say('Top view. Pin 1 is next to the notch (and the dot); pins are numbered anticlockwise. Highlighted pins belong to the selected gate.', 'උඩින් පෙනෙන ආකාරය. 1 වන කකුල කැපුම (සහ තිත) ළඟයි. අංක යන්නේ වාමාවර්තවයි. වර්ණවත් කකුල් තෝරාගත් ද්වාරයට අයත් වේ.')}</p>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={say('Choose a gate on the chip', 'චිපයේ ද්වාරයක් තෝරන්න')}>
           {chip.gates.map((x, i) => (
             <button
               key={i}
@@ -158,7 +163,7 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
               }}
               className={`rounded-lg border px-2.5 py-1 text-sm font-semibold ${i === gateIdx ? 'border-accent bg-accent-soft text-ink' : 'border-line-strong bg-surface text-ink-2'}`}
             >
-              Gate {i + 1}: pins {x.inputs.join(', ')} → {x.output}
+              {say(`Gate ${i + 1}: pins`, `ද්වාරය ${i + 1}: කකුල්`)} {x.inputs.join(', ')} → {x.output}
             </button>
           ))}
         </div>
@@ -166,7 +171,7 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
           {g.inputs.map((pin, k) => (
             <SignalToggle
               key={pin}
-              label={`pin ${pin}`}
+              label={say(`pin ${pin}`, `කකුල ${pin}`)}
               value={ins[k] as Bit}
               onChange={(v) => {
                 setIns((xs) => xs.map((x, j) => (j === k ? v : x)) as Bit[]);
@@ -176,7 +181,7 @@ export function ICPinout({ chips = CHIPS.map((c) => c.id), onInteract }: { chips
             />
           ))}
           <span className="text-ink-3">→</span>
-          <Lamp value={out} label={`pin ${g.output}`} size={44} />
+          <Lamp value={out} label={say(`pin ${g.output}`, `කකුල ${g.output}`)} size={44} />
         </div>
       </div>
     </div>

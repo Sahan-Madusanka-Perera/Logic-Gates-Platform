@@ -167,3 +167,13 @@ export const LEVEL_NAMES: Record<number, string> = {
   5: 'Exam challenge',
   6: 'Mastery',
 };
+
+/** The level names in Sinhala. */
+export const LEVEL_SI: Record<number, string> = {
+  1: 'මූලික',
+  2: 'යෙදීම',
+  3: 'පරිපථ විශ්ලේෂණය',
+  4: 'පියවර කිහිපයක්',
+  5: 'විභාග අභියෝගය',
+  6: 'ප්‍රගුණ කිරීම',
+};

@@ -55,15 +55,19 @@ function render(e: Expr, andStyle: 'dot' | 'juxtapose', parentPrec = 0, marks: M
     }
   }
   const part = (o: Expr, i: number, prec: number) => (chosen.has(i) ? <mark className="marked text-inherit">{render(o, andStyle, prec)}</mark> : render(o, andStyle, prec, marks));
-  const wrap = (node: ReactNode, prec: number, explicit?: boolean) =>
+  const wrap = (nodes: ReactNode[], prec: number, explicit?: boolean) =>
     prec < parentPrec || (explicit && prec < 4) ? (
       <>
         <span className="expr-paren">(</span>
-        {node}
-        <span className="expr-paren">)</span>
+        {nodes.slice(0, -1)}
+        {/* Kept together, so that a closing bracket never starts a line on its own. */}
+        <span className="whitespace-nowrap">
+          {nodes[nodes.length - 1]}
+          <span className="expr-paren">)</span>
+        </span>
       </>
     ) : (
-      node
+      nodes
     );
   switch (e.type) {
     case 'var':

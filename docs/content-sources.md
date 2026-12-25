@@ -25,6 +25,15 @@ Don't-care conditions in K-maps are marked "NOT IN SYLLABUS" in the notes (N p.3
 lesson or question uses them. The solver and the K-map page accept them as an extra, labelled as
 such, because some tutors teach them.
 
+## Sinhala
+
+The Sinhala text uses the technical terms of **N**, the bilingual notes. The sentences are our own.
+No other source was used. `docs/sinhala-words.md` lists every term, and marks the ones that are not
+in N and were chosen for this app, so that a Sinhala-speaking teacher can check them.
+
+N prints "ද මුවාර් ප්‍රමේය" (De Moivre) above De Morgan's law, but "ද මෝගන්ගේ ප්‍රමේයය" in its worked
+examples. The app uses "ද මෝගන් න්‍යාය".
+
 ## Originality rules
 
 * All 147 practice questions, 8 build challenges, lesson text, worked examples and mistake examples

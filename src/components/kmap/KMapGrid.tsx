@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ExprView } from '@/components/expr/ExprView';
 import { ScrollRegion } from '@/components/ScrollRegion';
+import { useSay } from '@/i18n';
 import { type Cell, type KMapLayout, cellIndex, cellKey, groupRectangles } from '@/lib/logic/kmap';
 import type { Bit } from '@/lib/logic/types';
 
@@ -28,13 +29,14 @@ const CELL = 64;
 
 /** Karnaugh map in the notes' layout: column variables across the top, row variables down the side. */
 export function KMapGrid({ layout, values, onCellClick, selected, groups = [], focus = null, blank = '', wrongCells, showIndex, cellLabel, renderCell }: Props) {
+  const say = useSay();
   const valueAt = (cell: Cell): Bit | null => (typeof values === 'function' ? values(cell) : (values[cellIndex(layout, cell)] ?? null));
   const head = 52;
   const side = 44;
   const W = side + layout.cols * CELL;
   const H = head + layout.rows * CELL;
   return (
-    <ScrollRegion label="Karnaugh map">
+    <ScrollRegion label={say('Karnaugh map', 'කානෝ සිතියම')}>
       <div className="relative mx-auto" style={{ width: W + 4, height: H + 4 }}>
         {/* corner label */}
         <div className="absolute left-0 top-0 flex h-[52px] w-[44px] flex-col justify-between p-1 text-xs font-semibold" aria-hidden="true">
@@ -58,7 +60,7 @@ export function KMapGrid({ layout, values, onCellClick, selected, groups = [], f
             {code}
           </div>
         ))}
-        <div role="grid" aria-label="Karnaugh map" className="absolute" style={{ left: side, top: head }}>
+        <div role="grid" aria-label={say('Karnaugh map', 'කානෝ සිතියම')} className="absolute" style={{ left: side, top: head }}>
           {Array.from({ length: layout.rows }, (_, r) => (
             <div role="row" key={r} className="flex">
               {Array.from({ length: layout.cols }, (_, c) => {
@@ -68,7 +70,7 @@ export function KMapGrid({ layout, values, onCellClick, selected, groups = [], f
                 const isSel = selected?.has(key);
                 const isWrong = wrongCells?.has(key);
                 const content = renderCell ? renderCell(cell, v) : v === null ? blank : v;
-                const label = cellLabel?.(cell) ?? `Cell ${layout.colVars.join('')}=${layout.colCodes[c]}, ${layout.rowVars.join('')}=${layout.rowCodes[r]}, value ${v ?? (blank ? `${blank} (don’t-care)` : 'empty')}`;
+                const label = cellLabel?.(cell) ?? `${say('Cell', 'කෝෂය')} ${layout.colVars.join('')}=${layout.colCodes[c]}, ${layout.rowVars.join('')}=${layout.rowCodes[r]}, ${say('value', 'අගය')} ${v ?? (blank ? `${blank} (don’t-care)` : say('empty', 'හිස්'))}`;
                 const cls = `relative flex items-center justify-center border border-line-strong font-mono text-xl font-semibold transition-colors ${
                   isSel ? 'bg-accent-soft ring-2 ring-inset ring-accent' : v === 1 ? 'bg-hi-soft' : 'bg-surface'
                 } ${isWrong ? 'ring-2 ring-inset ring-bad' : ''}`;

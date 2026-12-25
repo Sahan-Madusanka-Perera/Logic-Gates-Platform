@@ -1,5 +1,6 @@
 import { type ReactNode, useRef } from 'react';
 import { useScrollable } from '@/components/useScrollable';
+import { useSay } from '@/i18n';
 import type { Bit } from '@/lib/logic/types';
 
 export interface TTColumn {
@@ -42,10 +43,11 @@ function Cell({ value, kind }: { value: Bit | null | ReactNode; kind: TTColumn['
  */
 export function TruthTable({ columns, rows, highlight, onRowSelect, caption, showICN = true, compact }: Props) {
   const pad = compact ? 'px-2 py-1' : 'px-3 py-1.5';
+  const say = useSay();
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollable = useScrollable(scrollRef);
   return (
-    <div ref={scrollRef} tabIndex={scrollable ? 0 : undefined} role={scrollable ? 'region' : undefined} aria-label={scrollable ? 'Truth table, scrolls sideways' : undefined} className="table-scroll rounded-xl border border-line bg-surface">
+    <div ref={scrollRef} tabIndex={scrollable ? 0 : undefined} role={scrollable ? 'region' : undefined} aria-label={scrollable ? say('Truth table, scrolls sideways', 'සත්‍යතා වගුව, පැත්තට අනුචලනය වේ') : undefined} className="table-scroll rounded-xl border border-line bg-surface">
       <table className="w-full border-collapse text-center text-[0.95rem]">
         {caption && <caption className="px-3 pt-2 text-left text-sm text-ink-2 caption-top">{caption}</caption>}
         <thead>
@@ -85,7 +87,7 @@ export function TruthTable({ columns, rows, highlight, onRowSelect, caption, sho
                 {showICN && (
                   <td className={`${pad} sticky left-0 font-mono text-xs text-ink-3 ${active ? 'bg-hi-soft' : 'bg-inherit'}`}>
                     {onRowSelect ? (
-                      <button type="button" className="rounded px-1 underline-offset-2 hover:underline" onClick={() => onRowSelect(idx)} aria-label={`Show row ${r.icn}`}>
+                      <button type="button" className="rounded px-1 underline-offset-2 hover:underline" onClick={() => onRowSelect(idx)} aria-label={say(`Show row ${r.icn}`, `පේළිය ${r.icn} පෙන්වන්න`)}>
                         {r.icn}
                       </button>
                     ) : (

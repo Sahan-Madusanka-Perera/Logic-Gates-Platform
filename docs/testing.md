@@ -17,7 +17,7 @@ once.
 
 ## What is tested
 
-### Unit and integration (Vitest): 779 tests in 14 files
+### Unit and integration (Vitest): 832 tests in 15 files
 
 | File | Tests | Covers |
 |------|------:|--------|
@@ -29,6 +29,7 @@ once.
 | `tests/unit/lawSolver.test.ts` | 29 | The solver's lines match a teacher's for textbook cases (factorise → complement → identity, the dual, redundancy, De Morgan then double bars, the consensus case via B.C = B.C.1 = B.C.(A + A')); every line of every solution passes `checkStep` with the law it names and keeps the truth table, for the lesson exercises, every "simplify fully" question, a case that needs the standard-form method (checked in full), and a property test on random expressions; already-simplest input, `nextStep`, `simplestForm`, the time limit |
 | `tests/unit/reader.test.ts` | 58 | Everything a student may type: gate words in any case, many symbols, Σm/ΠM/d lists, output columns, words around the question; clear messages for slips; what was read can be printed and read again |
 | `tests/unit/solving.test.ts` | 36 | Several ways to one answer, proofs (one side, both sides, without the Redundancy law, counterexample), solved K-maps against brute force, don't-cares, NAND/NOR forms, explanations for every step; property tests on random expressions |
+| `tests/unit/sinhala.test.ts` | 53 | Every lesson text, recap, word, law, mistake and preset has Sinhala with the same expressions as the English; every message for a mistyped question and every kind of solving step has a Sinhala version |
 | `tests/unit/simplest.test.ts` | 12 | "Fully simplified" means the fewest variables **and** no law left to apply: B.1 → B (Identity law), A″, repeated and complementary operands, nested cases; property test that the engine's minimal SOP/POS never have a leftover step |
 | `tests/unit/builder.test.ts` | 13 | Every build challenge has a passing reference solution; wrong gates, wrong function (with counterexample), missing/extra terminals; editing model (add, wire, remove, change type, move, labels, corrupted saves) |
 | `tests/unit/progress.test.ts` | 9 | XP once per question, mastery levels match their written definitions, recommendations always give a reason, export/import/reset, corrupted storage |
@@ -36,7 +37,7 @@ once.
 | `tests/integration/lessons.test.ts` | 15 | One lesson per module, quiz ids exist, expressions parse, preset circuits evaluate, IC pinouts |
 | `tests/integration/assessment-flow.test.ts` | 11 | Practice session URLs and fallbacks, every mode/topic/level/mistake produces questions, grading without hints, diagnostic starting point, paper topic filters, "simplify fully" questions reject answers padded with a constant |
 
-### End to end (Playwright): 91 tests × 2 projects = 182 runs
+### End to end (Playwright): 113 tests × 2 projects = 226 runs
 
 Projects: **desktop** (Chrome, 1366×860) and **mobile** (Pixel 7). Every test fails if the page logs
 a console error or throws.
@@ -48,6 +49,7 @@ a console error or throws.
 | `assessment.spec.ts` | Diagnostic without hints, marking and suggested lesson; exam navigator, flags, in-page confirm, review filters; **timer auto-submit** using Playwright's fake clock; resuming an unfinished paper after refresh |
 | `lab.spec.ts` | Builder challenge solved with the keyboard-accessible wiring panel; wiring by tapping pins; undo/redo; persistence; in the solver’s “Try it yourself”, B.1 is finished with the Identity law, not called "already simplest"; typing the answer in one jump or naming the wrong law is rejected (with the right law named) and one-law steps are accepted; the solver's hint names the next law (and selects it), the next line can be shown and used, and a full solution from the current line is revealed a line at a time and can be added to the working |
 | `solve.spec.ts` | A question from the home page to every line of the working, the other ways, exam style, one line at a time; K-map, table and circuit tabs; proof and counterexample; messages for slips; K-map page by tapping and by list, equal answers, own grouping; the Start from zero switches |
+| `sinhala.spec.ts` | The language switch works and is remembered; the solver and its messages follow the language; English-only pages say so; on 19 pages in Sinhala, no English sentence is left unmarked, nothing scrolls sideways and axe-core finds no serious violations |
 | `offline-a11y.spec.ts` | **Offline:** after the first visit, the service worker controls the page; with the network switched off (`context.setOffline(true)`), a lesson, the builder, the solver (which needs its worker) and the exam page all work. **Accessibility:** axe-core (WCAG 2.0/2.1 A and AA) finds no serious or critical violations on 24 pages (including the lessons with switch circuits, the law checker, adders, latches and IC pin-outs), in both light and dark themes |
 
 The suite was also run with `--repeat-each=2` to check for flaky tests.
