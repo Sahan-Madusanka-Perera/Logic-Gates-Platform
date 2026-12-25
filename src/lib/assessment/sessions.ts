@@ -1,5 +1,7 @@
 import { MODULE_IDS, type ModuleId, moduleById } from '@/content/curriculum';
 import { misconceptionById } from '@/content/misconceptions';
+import { MODULES_SI } from '@/content/si/beginner';
+import { MISTAKES_SI } from '@/content/si/mistakes';
 import { buildPaper, QUESTIONS, QUICK_TYPES, questionsForMisconception, questionsForModule } from '@/data/questions';
 import { shuffled } from './draft';
 import type { Question } from './types';
@@ -33,6 +35,28 @@ export function parseSessionSpec(params: URLSearchParams): SessionSpec {
   if (raw === 'level' && level >= 1 && level <= 6) return { mode: 'level', level, count };
   if (raw === 'rapid' || raw === 'detective' || raw === 'mixed') return { mode: raw, count };
   return { mode: 'mixed', count };
+}
+
+/** Title and description of a session in Sinhala. Kept apart, so that changing the language does not deal new questions. */
+export function sessionTextSi(spec: SessionSpec): { title: string; description: string } {
+  switch (spec.mode) {
+    case 'rapid':
+      return { title: 'ඉක්මන් ප්‍රශ්න', description: 'හැම මාතෘකාවකින්ම කෙටි ප්‍රශ්න. මුලින් නිවැරදි වීම වැදගත්, වේගය පසුව.' };
+    case 'topic': {
+      const m = moduleById(spec.module as ModuleId);
+      return { title: MODULES_SI[m.id].title, description: `${m.number} වන පාඩමට පුහුණුව, ලේසි සිට අමාරු දක්වා.` };
+    }
+    case 'level':
+      return { title: `මට්ටම ${spec.level} ප්‍රශ්න`, description: 'එකම මට්ටමේ ප්‍රශ්න, හැම මාතෘකාවකින්ම.' };
+    case 'mistakes': {
+      const m = MISTAKES_SI[spec.misconception ?? ''];
+      return m ? { title: `නිවැරදි කරගනිමු: ${m.title}`, description: 'මේ වරද වැඩිපුර සිදුවන ප්‍රශ්න.' } : { title: 'වරදක් නිවැරදි කරගනිමු', description: 'ඒ වරද හමු වුණේ නැත.' };
+    }
+    case 'detective':
+      return { title: 'වරද සොයන්න', description: 'හැම ප්‍රශ්නයකම සිසුවෙකුගේ පිළිතුරක් ඇත. වැරදුණේ කොතැනදැයි සොයන්න.' };
+    case 'mixed':
+      return { title: 'මිශ්‍ර පුහුණුව', description: 'විවිධ මාතෘකා සහ මට්ටම්, ලේසි ප්‍රශ්න මුලින්.' };
+  }
 }
 
 export function buildSession(spec: SessionSpec, seed: string): Session {

@@ -1,5 +1,6 @@
 import { GateShape, signalStroke } from '@/components/gates/GateSymbol';
 import { gateGeometry } from '@/components/gates/geometry';
+import { useSay } from '@/i18n';
 import type { LatchKind } from '@/lib/logic/sequential';
 import type { Bit } from '@/lib/logic/types';
 
@@ -31,6 +32,7 @@ const Dot = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r={3} 
 
 /** Cross-coupled latch (N p.64–70), drawn from the same equations the engine uses. */
 export function LatchDiagram({ kind, s, r, q, qBar, neutral }: Props) {
+  const say = useSay();
   const v = (b: Bit | null | undefined) => (neutral ? undefined : b);
   if (kind === 'or-and') {
     const or = gateGeometry('OR', 2);
@@ -54,7 +56,7 @@ export function LatchDiagram({ kind, s, r, q, qBar, neutral }: Props) {
     const rBar = neutral || r === null || r === undefined ? undefined : r === 1 ? 0 : 1;
     const W = tap + 60;
     return (
-      <svg viewBox={`0 0 ${W} 130`} width={W * 1.4} className="max-w-full" role="img" aria-label={`Feedback loop: Q = (S + Q) AND NOT R.${neutral ? '' : ` S = ${s}, R = ${r}, Q = ${q ?? 'unknown'}.`}`}>
+      <svg viewBox={`0 0 ${W} 130`} width={W * 1.4} className="max-w-full" role="img" aria-label={`${say('Feedback loop', 'ප්‍රතිපෝෂණ ලූපය')}: Q = (S + Q) AND NOT R.${neutral ? '' : ` S = ${s}, R = ${r}, Q = ${q ?? '?'}.`}`}>
         <Wire pts={[[tap, andOut.y], [tap, 6], [orX - 18, 6], [orX - 18, orIn0.y], [orIn0.x, orIn0.y]]} value={v(q)} />
         <Wire pts={[[34, orIn1.y], [orIn1.x, orIn1.y]]} value={v(s)} />
         <Wire pts={[[orOut.x, orOut.y], [andX + (and.inputPins[0]?.x ?? 0), orOut.y]]} value={orV} />
@@ -97,7 +99,7 @@ export function LatchDiagram({ kind, s, r, q, qBar, neutral }: Props) {
       width={W * 1.35}
       className="max-w-full"
       role="img"
-      aria-label={`${gate} SR latch. Q = ${gate}(${topExt}, Q̄), Q̄ = ${gate}(${botExt}, Q).${neutral ? '' : ` S = ${s}, R = ${r}, Q = ${q ?? 'unknown'}, Q̄ = ${qBar ?? 'unknown'}.`}`}
+      aria-label={`${gate} SR ${say('latch', 'ලෑච්')}. Q = ${gate}(${topExt}, Q̄), Q̄ = ${gate}(${botExt}, Q).${neutral ? '' : ` S = ${s}, R = ${r}, Q = ${q ?? '?'}, Q̄ = ${qBar ?? '?'}.`}`}
     >
       <Wire pts={[[36, tIn0.y], [tIn0.x, tIn0.y]]} value={v(topExtV)} />
       <Wire pts={[[36, bIn1.y], [bIn1.x, bIn1.y]]} value={v(botExtV)} />

@@ -21,6 +21,15 @@
   font-weight: 400 700;
   font-display: swap;
 }
+/* Sinhala, downloaded only when Sinhala letters are on the page. The joiners must stay in this range,
+   or letters such as ක්‍ර and න්‍ය break apart. */
+@font-face {
+  font-family: 'Noto Sinhala';
+  src: url('./assets/fonts/noto-sans-sinhala-sinhala-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0964-0965, U+0D81-0DF4, U+200C-200D, U+25CC;
+}
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
@@ -156,10 +165,10 @@
   --color-cover: var(--cover);
   --color-cover-ink: var(--cover-ink);
   --color-cover-ink-2: var(--cover-ink-2);
-  --font-sans: 'Atkinson Next', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Atkinson Next', ui-sans-serif, system-ui, sans-serif;
-  --font-math: 'STIX Text', 'STIX Two Math', 'Cambria Math', Georgia, serif;
-  --font-mono: 'Atkinson Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: 'Atkinson Next', 'Noto Sinhala', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Atkinson Next', 'Noto Sinhala', ui-sans-serif, system-ui, sans-serif;
+  --font-math: 'STIX Text', 'Noto Sinhala', 'STIX Two Math', 'Cambria Math', Georgia, serif;
+  --font-mono: 'Atkinson Mono', 'Noto Sinhala', ui-monospace, 'SF Mono', Menlo, monospace;
   /* Nothing smaller than this: most students read on a phone. */
   --text-xs: 0.85rem;
   --text-sm: 0.95rem;
@@ -513,4 +522,9 @@
   .no-print {
     display: none !important;
   }
+}
+
+/* Sinhala has vowel signs above and below the letters, so headings need more room between lines. */
+[lang='si'] :is(h1, h2, h3) {
+  line-height: 1.3;
 }

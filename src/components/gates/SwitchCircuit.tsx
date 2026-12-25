@@ -1,15 +1,22 @@
 import { type ReactNode, useState } from 'react';
 import { ScrollRegion } from '@/components/ScrollRegion';
 import { Lamp, SignalToggle } from '@/components/signals';
+import { useSay } from '@/i18n';
 import { conducts, type ContactNet, lampState } from '@/lib/logic/switches';
 import type { Bit } from '@/lib/logic/types';
+
+/** The words written beside each contact. */
+interface Words {
+  open: string;
+  closed: string;
+}
 
 interface Box {
   w: number;
   h: number;
   /** y of the left/right terminals inside the box. */
   ty: number;
-  draw: (x: number, y: number, positions: Record<string, Bit> | null) => ReactNode;
+  draw: (x: number, y: number, positions: Record<string, Bit> | null, words: Words) => ReactNode;
 }
 
 const CW = 74;
@@ -20,7 +27,7 @@ function contactBox(net: Extract<ContactNet, { type: 'contact' }>): Box {
     w: CW,
     h: CH,
     ty: CH / 2,
-    draw: (x, y, pos) => {
+    draw: (x, y, pos, words) => {
       // pos = null draws each contact in its rest position, without state labels (question figures).
       const closed = pos ? pos[net.switch] === net.closedWhen : net.closedWhen === 0;
       const ty = y + CH / 2;
@@ -37,7 +44,7 @@ function contactBox(net: Extract<ContactNet, { type: 'contact' }>): Box {
           <text x={x + CW / 2} y={ty + 18} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--ink-2)" fontFamily="var(--font-mono)">
             {net.switch}
             {pin}
-            {pos ? (closed ? ' closed' : ' open') : ''}
+            {pos ? ` ${closed ? words.closed : words.open}` : ''}
           </text>
         </g>
       );
@@ -55,12 +62,12 @@ function boxFor(net: ContactNet): Box {
       w: kids.reduce((s, k) => s + k.w, 0),
       h,
       ty,
-      draw: (x, y, pos) => {
+      draw: (x, y, pos, words) => {
         let cx = x;
         return (
           <g key={`s${x},${y}`}>
             {kids.map((k) => {
-              const el = k.draw(cx, y + ty - k.ty, pos);
+              const el = k.draw(cx, y + ty - k.ty, pos, words);
               cx += k.w;
               return el;
             })}
@@ -78,7 +85,7 @@ function boxFor(net: ContactNet): Box {
     w,
     h,
     ty,
-    draw: (x, y, pos) => {
+    draw: (x, y, pos, words) => {
       let cy = y;
       const centers: number[] = [];
       const parts = kids.map((k) => {
@@ -88,7 +95,7 @@ function boxFor(net: ContactNet): Box {
         const inner = w - bus * 2;
         return (
           <g key={`p${top}`}>
-            {k.draw(x + bus + (inner - k.w) / 2, top, pos)}
+            {k.draw(x + bus + (inner - k.w) / 2, top, pos, words)}
             <line x1={x} y1={top + k.ty} x2={x + bus + (inner - k.w) / 2} y2={top + k.ty} stroke="var(--ink)" strokeWidth={2} />
             <line x1={x + bus + (inner + k.w) / 2} y1={top + k.ty} x2={x + w} y2={top + k.ty} stroke="var(--ink)" strokeWidth={2} />
           </g>
@@ -128,6 +135,8 @@ export function SwitchCircuit({
   /** false: a static figure with no switches to press and no lamp state. */
   interactive?: boolean;
 }) {
+  const say = useSay();
+  const words: Words = { open: say('open', 'විවෘත'), closed: say('closed', 'වසා ඇත') };
   const names = switchNames(net);
   const [pos, setPos] = useState<Record<string, Bit>>(() => Object.fromEntries(names.map((n) => [n, 0 as Bit])));
   const box = boxFor(net);
@@ -166,29 +175,32 @@ export function SwitchCircuit({
       </div>
       )}
       <div className="flex flex-wrap items-center justify-center gap-4 p-4">
-        <ScrollRegion label="Switch circuit">
-          <svg viewBox={`0 0 ${W} ${bottom + pad}`} width={Math.min(W * 1.15, 560)} style={{ minWidth: W * 0.8 }} role="img" aria-label={interactive ? `Switch circuit. Lamp is ${lampLit ? 'on' : 'off'}.` : `Switch circuit with switches ${names.join(', ')} and a bulb${lamp === 'shunt' ? ' (switches wired across the bulb, with a resistor)' : ''}.`}>
+        <ScrollRegion label={say('Switch circuit', 'ස්විච පරිපථය')}>
+          <svg viewBox={`0 0 ${W} ${bottom + pad}`} width={Math.min(W * 1.15, 560)} style={{ minWidth: W * 0.8 }} role="img" aria-label={interactive ? say(`Switch circuit. Lamp is ${lampLit ? 'on' : 'off'}.`, `ස්විච පරිපථය. බල්බය ${lampLit ? 'දැල්වී ඇත' : 'නිවී ඇත'}.`) : say(
+                    `Switch circuit with switches ${names.join(', ')} and a bulb${lamp === 'shunt' ? ' (switches wired across the bulb, with a resistor)' : ''}.`,
+                    `ස්විච ${names.join(', ')} සහ බල්බයක් ඇති පරිපථය${lamp === 'shunt' ? ' (ස්විච බල්බයට සමාන්තරව, ප්‍රතිරෝධකයක් සමඟ)' : ''}.`,
+                  )}>
             {/* battery */}
             <line x1={20} y1={top} x2={20} y2={(top + bottom) / 2 - 10} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
             <line x1={8} y1={(top + bottom) / 2 - 10} x2={32} y2={(top + bottom) / 2 - 10} stroke="var(--ink)" strokeWidth={3} />
             <line x1={13} y1={(top + bottom) / 2} x2={27} y2={(top + bottom) / 2} stroke="var(--ink)" strokeWidth={5} />
             <line x1={20} y1={(top + bottom) / 2} x2={20} y2={bottom} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
-            <text x={36} y={(top + bottom) / 2 - 2} fontSize={10} fill="var(--ink-3)">battery</text>
+            <text x={36} y={(top + bottom) / 2 - 2} fontSize={10} fill="var(--ink-3)">{say('battery', 'බැටරිය')}</text>
             {lamp === 'series' ? (
               <>
                 <line x1={20} y1={top} x2={netX} y2={top} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
-                {box.draw(netX, netY, interactive ? pos : null)}
+                {box.draw(netX, netY, interactive ? pos : null, words)}
                 <line x1={netX + box.w} y1={top} x2={lampX} y2={top} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
               </>
             ) : (
               <>
                 <line x1={20} y1={top} x2={60} y2={top} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
                 <rect x={60} y={top - 7} width={40} height={14} rx={2} fill="var(--surface)" stroke="var(--ink)" strokeWidth={2} />
-                <text x={80} y={top - 12} textAnchor="middle" fontSize={10} fill="var(--ink-3)">resistor</text>
+                <text x={80} y={top - 12} textAnchor="middle" fontSize={10} fill="var(--ink-3)">{say('resistor', 'ප්‍රතිරෝධකය')}</text>
                 <line x1={100} y1={top} x2={lampX} y2={top} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
                 <line x1={130} y1={top} x2={130} y2={netY + box.ty} stroke={rungLit ? hot : cold} strokeWidth={2.5} />
                 <line x1={130} y1={netY + box.ty} x2={netX} y2={netY + box.ty} stroke={rungLit ? hot : cold} strokeWidth={2.5} />
-                {box.draw(netX, netY, interactive ? pos : null)}
+                {box.draw(netX, netY, interactive ? pos : null, words)}
                 <line x1={netX + box.w} y1={netY + box.ty} x2={netX + box.w + 20} y2={netY + box.ty} stroke={rungLit ? hot : cold} strokeWidth={2.5} />
                 <line x1={netX + box.w + 20} y1={netY + box.ty} x2={netX + box.w + 20} y2={bottom} stroke={rungLit ? hot : cold} strokeWidth={2.5} />
                 <circle cx={130} cy={top} r={3.5} fill="var(--ink)" />
@@ -203,7 +215,7 @@ export function SwitchCircuit({
             <line x1={20} y1={bottom} x2={lampX} y2={bottom} stroke={loopLit ? hot : cold} strokeWidth={2.5} />
           </svg>
         </ScrollRegion>
-        {interactive && <Lamp value={on} label="Bulb" size={52} />}
+        {interactive && <Lamp value={on} label={say('Bulb', 'බල්බය')} size={52} />}
       </div>
       {caption && <p className="border-t border-line px-4 py-2 text-sm text-ink-2">{caption}</p>}
     </div>

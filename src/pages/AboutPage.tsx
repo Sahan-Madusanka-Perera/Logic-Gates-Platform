@@ -28,7 +28,7 @@ export default function AboutPage() {
           <h2>Sources</h2>
           <ul>
             <li>
-              <strong>Teacher notes</strong> — a 77-page bilingual (English/Sinhala) set of notes titled <em>Logic Gates</em> from ictfromabc.com (February 2025). The lessons follow its order, notation and law names.
+              <strong>Teacher notes</strong> — a 77-page bilingual (English/Sinhala) set of notes titled <em>Logic Gates</em> from ictfromabc.com (February 2025). The lessons follow its order, notation and law names, and the Sinhala version uses its Sinhala terms.
             </li>
             <li>
               <strong>Past-paper compilation</strong> — GCE A/L ICT multiple-choice and structured questions on this unit, 2011–2026, compiled by ictfromabc.com. It was used to see which skills are examined and how. <strong>No past-paper question is reproduced here.</strong> Some questions say “practises the same skill as 2014 MCQ 13” so you can find the real question yourself.
@@ -41,6 +41,13 @@ export default function AboutPage() {
               , which lists competency levels 4.1 (logic gates, including universal gates) and 4.2 (Boolean laws, SOP/POS, Karnaugh maps). The official NIE syllabus document was not available while this lab was built, so the lab does not claim to match it line by line.
             </li>
           </ul>
+        </section>
+
+        <section>
+          <h2>Sinhala</h2>
+          <p>
+            The button at the top of every page changes the language. The lessons, laws, solver, K-map, circuits and practice menus are in Sinhala. The practice questions with their hints and solutions, the learning objectives, and the exam, diagnostic, progress, circuit-building and about pages are still in English. Technical words follow the bilingual notes; the sentences were written for this lab. Gate names, SOP, POS and expressions stay as they are in the notes.
+          </p>
         </section>
 
         <section>

@@ -4,6 +4,7 @@ import { IconArrowLeft, IconArrowRight, IconReset, IconStep } from '@/components
 import { RichText } from '@/components/RichText';
 import { Lamp, SignalToggle } from '@/components/signals';
 import { TruthTable, type TTColumn } from '@/components/truth-tables/TruthTable';
+import { useLang, useSay } from '@/i18n';
 import { evaluateCircuit, inputNodes, outputNodes } from '@/lib/logic/circuit';
 import { circuitToExpr, gateExpressions } from '@/lib/logic/convert';
 import { describeCircuit, describeStep, nodeLabel } from '@/lib/logic/explain';
@@ -28,6 +29,8 @@ interface Props {
  * evaluation gate by gate, and see the truth table — all from one engine call.
  */
 export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTable = true, showExpression = true, onInteract, initial, multi }: Props) {
+  const lang = useLang();
+  const say = useSay();
   const inputs = useMemo(() => inputNodes(circuit), [circuit]);
   const outputs = useMemo(() => outputNodes(circuit), [circuit]);
   const [assignment, setAssignment] = useState<Assignment>(() => initial ?? Object.fromEntries(inputs.map((n) => [n.id, 0 as Bit])));
@@ -46,7 +49,7 @@ export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTabl
   }, [circuit, outputs]);
 
   if (!result.ok || !table.ok) {
-    return <div className="rounded-xl border border-bad bg-bad-soft p-4 text-sm">This circuit is incomplete, so it can't be evaluated.</div>;
+    return <div className="rounded-xl border border-bad bg-bad-soft p-4 text-sm">{say("This circuit is incomplete, so it can't be evaluated.", 'මේ පරිපථය සම්පූර්ණ නැති නිසා අගයන් සෙවිය නොහැක.')}</div>;
   }
 
   const steps = result.steps;
@@ -101,11 +104,11 @@ export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTabl
           <div className="ml-auto flex flex-wrap gap-2">
             {step === null ? (
               <button className="btn btn-secondary btn-sm" onClick={() => setStep(0)}>
-                <IconStep size={16} /> Step through
+                <IconStep size={16} /> {say('Step through', 'පියවරෙන් පියවර')}
               </button>
             ) : (
               <button className="btn btn-ghost btn-sm" onClick={() => setStep(null)}>
-                <IconReset size={16} /> Show all
+                <IconReset size={16} /> {say('Show all', 'සියල්ල පෙන්වන්න')}
               </button>
             )}
           </div>
@@ -136,27 +139,30 @@ export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTabl
         <div className="card p-4" aria-live="polite">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="eyebrow">
-              Step {step} of {steps.length}
+              {say(`Step ${step} of ${steps.length}`, `පියවර ${step} / ${steps.length}`)}
             </span>
             <div className="flex gap-2">
-              <button className="btn btn-secondary btn-sm" disabled={step === 0} onClick={() => setStep(step - 1)} aria-label="Previous step">
+              <button className="btn btn-secondary btn-sm" disabled={step === 0} onClick={() => setStep(step - 1)} aria-label={say('Previous step', 'කලින් පියවර')}>
                 <IconArrowLeft size={16} />
               </button>
               <button className="btn btn-primary btn-sm" disabled={step === steps.length} onClick={() => setStep(step + 1)}>
-                Next gate <IconArrowRight size={16} />
+                {say('Next gate', 'ඊළඟ ද්වාරය')} <IconArrowRight size={16} />
               </button>
             </div>
           </div>
           {step === 0 ? (
             <RichText
-              text={`Read the inputs: ${inputs.map((n) => `${n.label} = ${assignment[n.id]}`).join(', ')}. No gate has been worked out yet. Press **Next gate** to evaluate the gate nearest the inputs.`}
+              text={say(
+                `Read the inputs: ${inputs.map((n) => `${n.label} = ${assignment[n.id]}`).join(', ')}. No gate has been worked out yet. Press **Next gate** to evaluate the gate nearest the inputs.`,
+                `ආදාන කියවන්න: ${inputs.map((n) => `${n.label} = ${assignment[n.id]}`).join(', ')}. තවම කිසිම ද්වාරයක් විසඳා නැත. ආදානවලට ළඟම ද්වාරය විසඳීමට **ඊළඟ ද්වාරය** ඔබන්න.`,
+              )}
             />
           ) : (
-            current && <RichText text={describeStep(circuit, current, exprs)} />
+            current && <RichText text={describeStep(circuit, current, exprs, lang)} />
           )}
           {step === steps.length && (
             <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-semibold">
-              Done: {outputs.map((o) => `${o.label} = ${result.outputs[o.id]}`).join(', ')}. Every gate was worked out in order, each using the outputs before it.
+              {say('Done:', 'අවසන්:')} {outputs.map((o) => `${o.label} = ${result.outputs[o.id]}`).join(', ')}. {say('Every gate was worked out in order, each using the outputs before it.', 'කලින් ඇති ප්‍රතිදාන යොදමින් හැම ද්වාරයක්ම පිළිවෙළට විසඳුවා.')}
             </p>
           )}
         </div>
@@ -165,8 +171,8 @@ export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTabl
       {showTruthTable && (
         <div>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-lg">Truth table</h3>
-            <span className="text-xs text-ink-3">Generated from this circuit. Tap a row to set the inputs.</span>
+            <h3 className="text-lg">{say('Truth table', 'සත්‍යතා වගුව')}</h3>
+            <span className="text-xs text-ink-3">{say('Generated from this circuit. Tap a row to set the inputs.', 'මේ පරිපථයෙන් සාදා ඇත. ආදාන මාරු කිරීමට පේළියක් ඔබන්න.')}</span>
           </div>
           <TruthTable columns={columns} rows={rows} highlight={rowIndex} onRowSelect={selectRow} compact={columns.length > 6} />
         </div>
@@ -174,11 +180,11 @@ export function CircuitExplorer({ circuit, showGateColumns = true, showTruthTabl
 
       <div>
         <button className="text-sm font-semibold text-accent underline-offset-4 hover:underline" aria-expanded={showDescription} onClick={() => setShowDescription((x) => !x)}>
-          {showDescription ? 'Hide' : 'Describe'} the connections in words
+          {showDescription ? say('Hide the connections in words', 'සම්බන්ධතා විස්තරය සඟවන්න') : say('Describe the connections in words', 'සම්බන්ධතා වචනවලින් විස්තර කරන්න')}
         </button>
         {showDescription && (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">
-            {describeCircuit(circuit).map((l, i) => (
+            {describeCircuit(circuit, lang).map((l, i) => (
               <li key={i}>{l}</li>
             ))}
           </ul>

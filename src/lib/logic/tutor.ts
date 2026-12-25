@@ -1,6 +1,9 @@
 import { type Expr, literalCount, toText } from './expression';
 import type { Form, KMapSolution, SolvedGroup } from './kmapSolve';
 import type { SolveStep, StepKind, WayId } from './lawSolver';
+import { groupSi, introduceSi, planSi, reasonSi, WAY_TEXT_SI, whatSi } from './tutor.si';
+
+type Lang = 'en' | 'si';
 
 /** Expression markup used by RichText. */
 const m = (e: Expr | string) => `[[${typeof e === 'string' ? e : toText(e)}]]`;
@@ -69,7 +72,7 @@ function reason(kind: StepKind, from: Expr): string {
 const shownForm = (kind: StepKind, c: { from: Expr; to: Expr }) => (kind === 'times-one' ? { ...c.to, type: c.to.type === 'and' ? 'or' : 'and' } as Expr : c.from);
 
 /** Explain one line of a solution in plain words. */
-export function explainStep(step: SolveStep): Explanation {
+export function explainStep(step: SolveStep, lang: Lang = 'en'): Explanation {
   const { changes, kind } = step;
   const first = changes[0];
   if (!first) return { what: step.note, why: '' };
@@ -80,11 +83,11 @@ export function explainStep(step: SolveStep): Explanation {
   });
   const pairs = distinct.slice(0, 4).map((c) => m(`${toText(c.from)} = ${toText(c.to)}`));
   const more = distinct.length > 4 ? `, and ${distinct.length - 4} more like them` : '';
-  const what = `${joinAnd(pairs)}${more}.`;
-  if (step.backwards) return { what, why: 'Every law works in both directions. Here it is read from right to left to build the line you need.' };
+  const what = lang === 'si' ? whatSi(pairs, distinct.length - 4) : `${joinAnd(pairs)}${more}.`;
+  if (step.backwards) return { what, why: lang === 'si' ? 'හැම නීතියක්ම දෙපැත්තටම යෙදිය හැකිය. ඔබට අවශ්‍ය පේළිය ලබා ගැනීමට මෙහිදී එය දකුණේ සිට වමට යොදා ඇත.' : 'Every law works in both directions. Here it is read from right to left to build the line you need.' };
   // Splitting and factoring are judged by the sign around the part that changes.
   const source = kind === 'split-one' ? (first.from.type === 'const' ? ({ type: first.from.value === 0 ? 'and' : 'or', operands: [] } as Expr) : first.to.type === 'and' && toText(first.to).includes('+') ? ({ type: 'or', operands: [] } as Expr) : ({ type: 'and', operands: [] } as Expr)) : shownForm(kind, first);
-  return { what, why: reason(kind, source) };
+  return { what, why: lang === 'si' ? reasonSi(kind, source) : reason(kind, source) };
 }
 
 /** Other names for the law in this step, as students meet them in other books. */
@@ -115,7 +118,8 @@ const STAGES: [StepKind[], string][] = [
 ];
 
 /** What the solution is going to do, before it does it. */
-export function planFor(steps: readonly SolveStep[]): string {
+export function planFor(steps: readonly SolveStep[], lang: Lang = 'en'): string {
+  if (lang === 'si') return planSi(steps);
   if (steps.length <= 1) return steps.length === 1 ? `One law is enough here: the ${steps[0]?.law}.` : '';
   const order = STAGES.map(([kinds, text]) => ({ at: steps.findIndex((s) => !s.backwards && kinds.includes(s.kind)), text }))
     .filter((s) => s.at >= 0)
@@ -124,6 +128,8 @@ export function planFor(steps: readonly SolveStep[]): string {
   if (order.length === 0) return 'The plan: tidy up one small thing at a time.';
   return `The plan: ${order.length === 1 ? order[0] : `first ${order.slice(0, -1).join(', then ')}, and then ${order[order.length - 1]}`}.`;
 }
+
+export const wayText = (id: WayId, lang: Lang = 'en') => (lang === 'si' ? WAY_TEXT_SI : WAY_TEXT)[id];
 
 export const WAY_TEXT: Record<WayId, { title: string; when: string }> = {
   laws: { title: 'Look for shortcuts', when: 'Look at each line and use whichever law makes it shorter.' },
@@ -135,7 +141,8 @@ export const WAY_TEXT: Record<WayId, { title: string; when: string }> = {
 // ---------------------------------------------------------------- K-map
 
 /** Where a group is and what it gives. */
-export function explainGroup(g: SolvedGroup, form: Form): string {
+export function explainGroup(g: SolvedGroup, form: Form, lang: Lang = 'en'): string {
+  if (lang === 'si') return groupSi(g, form);
   const kind = form === 'sop' ? 1 : 0;
   const size = g.cells.length;
   const bits: string[] = [];
@@ -152,7 +159,8 @@ export function explainGroup(g: SolvedGroup, form: Form): string {
 }
 
 /** A sentence that sums up the map before the groups are drawn. */
-export function introduceMap(s: KMapSolution): string {
+export function introduceMap(s: KMapSolution, lang: Lang = 'en'): string {
+  if (lang === 'si') return introduceSi(s);
   const kind = s.form === 'sop' ? 1 : 0;
   const answer = s.answers[0];
   if (!answer || answer.groups.length === 0) return `There are no ${kind}s on the map, so F is always ${kind === 1 ? 0 : 1}.`;

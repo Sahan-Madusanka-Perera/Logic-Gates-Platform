@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExprView } from '@/components/expr/ExprView';
 import { Lamp, SignalToggle } from '@/components/signals';
 import { TruthTable } from '@/components/truth-tables/TruthTable';
+import { useLang, useSay } from '@/i18n';
 import { evaluateCircuit } from '@/lib/logic/circuit';
 import { gateReason } from '@/lib/logic/explain';
 import { indexToBits } from '@/lib/logic/gates';
@@ -57,6 +58,8 @@ interface Props {
 
 /** Live single-gate simulator: symbol, expression, lamp and truth table stay in sync via the engine. */
 export function GateSimulator({ gate, allowThree = true, showVenn = false, onInteract }: Props) {
+  const lang = useLang();
+  const say = useSay();
   const unary = gate === 'NOT' || gate === 'BUFFER';
   const [n, setN] = useState(unary ? 1 : 2);
   const [bits, setBits] = useState<Bit[]>([0, 0, 0]);
@@ -83,13 +86,13 @@ export function GateSimulator({ gate, allowThree = true, showVenn = false, onInt
       <div className="grid gap-0 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
         <div className="bench-grid flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Inputs">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={say('Inputs', 'ආදාන')}>
               {ids.map((id, k) => (
                 <SignalToggle key={id} label={id} value={bits[k] as Bit} onChange={(v) => set(k, v)} />
               ))}
             </div>
             {!unary && allowThree && (
-              <div className="inline-flex rounded-lg border border-line-strong bg-surface p-0.5 text-sm" role="radiogroup" aria-label="Number of inputs">
+              <div className="inline-flex rounded-lg border border-line-strong bg-surface p-0.5 text-sm" role="radiogroup" aria-label={say('Number of inputs', 'ආදාන ගණන')}>
                 {[2, 3].map((k) => (
                   <button
                     key={k}
@@ -98,7 +101,7 @@ export function GateSimulator({ gate, allowThree = true, showVenn = false, onInt
                     onClick={() => setN(k)}
                     className={`rounded-md px-3 py-1.5 font-semibold ${n === k ? 'bg-ink text-paper' : 'text-ink-2'}`}
                   >
-                    {k} inputs
+                    {say(`${k} inputs`, `ආදාන ${k}`)}
                   </button>
                 ))}
               </div>
@@ -110,7 +113,7 @@ export function GateSimulator({ gate, allowThree = true, showVenn = false, onInt
               width={(geo.width + 40) * scale * 0.8}
               className="max-w-full"
               role="img"
-              aria-label={`${gate} gate with inputs ${ids.map((id, k) => `${id} = ${bits[k]}`).join(', ')} and output F = ${out}`}
+              aria-label={say(`${gate} gate with inputs ${ids.map((id, k) => `${id} = ${bits[k]}`).join(', ')} and output F = ${out}`, `${gate} ද්වාරය, ආදාන ${ids.map((id, k) => `${id} = ${bits[k]}`).join(', ')}, ප්‍රතිදානය F = ${out}`)}
             >
               {ids.map((id, k) => (
                 <text key={id} x={-24} y={(geo.inputPins[k]?.y ?? 0) + 4} fontSize={11} fontWeight={600} fill="var(--ink)" fontFamily="var(--font-display)">
@@ -136,14 +139,14 @@ export function GateSimulator({ gate, allowThree = true, showVenn = false, onInt
               <span className="font-mono font-semibold">F = {out}</span>
             </div>
             <p className="mt-1 text-sm text-ink-2" aria-live="polite">
-              {gateReason(gate, ins, out)}
+              {gateReason(gate, ins, out, lang)}
             </p>
           </div>
         </div>
         <div className="border-t border-line p-4 sm:p-5 md:border-l md:border-t-0">
           <div className="mb-2 flex items-baseline justify-between">
-            <h4 className="font-display text-lg">Truth table</h4>
-            <span className="text-xs text-ink-3">Tap a row to try it</span>
+            <h4 className="font-display text-lg">{say('Truth table', 'සත්‍යතා වගුව')}</h4>
+            <span className="text-xs text-ink-3">{say('Tap a row to try it', 'පේළියක් ඔබා බලන්න')}</span>
           </div>
           <TruthTable
             compact

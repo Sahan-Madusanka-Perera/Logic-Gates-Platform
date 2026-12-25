@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { GateShape, signalStroke } from '@/components/gates/GateSymbol';
+import { useSay } from '@/i18n';
 import { circuitToExpr } from '@/lib/logic/convert';
 import { toText } from '@/lib/logic/expression';
 import type { Bit, Circuit } from '@/lib/logic/types';
@@ -36,20 +37,22 @@ function ValueBadge({ x, y, value }: { x: number; y: number; value: Bit }) {
 
 /** Read-only circuit diagram with live signal values. All values come from the engine. */
 export function CircuitDiagram({ circuit, values, known, highlight, showGateLabels = true, showValues = true, minScale = 0.85, title, className, animate = true }: Props) {
+  const say = useSay();
   const layout = useMemo(() => layoutCircuit(circuit), [circuit]);
+  const [name, output] = [say('Circuit diagram.', 'පරිපථ සටහන.'), say('Output', 'ප්‍රතිදානය')];
   const description = useMemo(() => {
     try {
-      return `Circuit diagram. Output ${circuit.nodes.find((n) => n.kind === 'output')?.label ?? ''} = ${toText(circuitToExpr(circuit))}.`;
+      return `${name} ${output} ${circuit.nodes.find((n) => n.kind === 'output')?.label ?? ''} = ${toText(circuitToExpr(circuit))}.`;
     } catch {
-      return 'Circuit diagram.';
+      return name;
     }
-  }, [circuit]);
+  }, [circuit, name, output]);
   const v = (id: string): Bit | undefined => (known && !known.has(id) ? undefined : values?.[id]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollable = useScrollable(scrollRef);
 
   return (
-    <div ref={scrollRef} tabIndex={scrollable ? 0 : undefined} aria-label={scrollable ? 'Circuit diagram, scrolls sideways' : undefined} role={scrollable ? 'region' : undefined} className={`table-scroll ${className ?? ''}`}>
+    <div ref={scrollRef} tabIndex={scrollable ? 0 : undefined} aria-label={scrollable ? say('Circuit diagram, scrolls sideways', 'පරිපථ සටහන, පැත්තට අනුචලනය වේ') : undefined} role={scrollable ? 'region' : undefined} className={`table-scroll ${className ?? ''}`}>
       <svg
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         width="100%"

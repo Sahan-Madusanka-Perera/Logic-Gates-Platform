@@ -23,7 +23,7 @@ export function FigureView({ figure, multi }: { figure: Figure; multi?: string[]
       return (
         <figure className="m-0 rounded-xl border border-line bg-surface p-2">
           <CircuitDiagram circuit={figure.circuit} showValues={false} animate={false} />
-          {figure.caption && <figcaption className="px-2 pb-1 text-sm text-ink-2">{figure.caption}</figcaption>}
+          {figure.caption && <figcaption lang="en" className="px-2 pb-1 text-sm text-ink-2">{figure.caption}</figcaption>}
         </figure>
       );
     case 'gate':

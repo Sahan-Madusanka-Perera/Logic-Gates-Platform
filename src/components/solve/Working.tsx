@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { ExprView } from '@/components/expr/ExprView';
 import { RichInline } from '@/components/RichText';
+import { lawIn, useLang, useSay } from '@/i18n';
 import { type Expr, toText } from '@/lib/logic/expression';
 import type { SolveStep } from '@/lib/logic/lawSolver';
 import { alsoCalled, explainStep } from '@/lib/logic/tutor';
@@ -22,7 +23,9 @@ const asText = (start: Expr, steps: readonly SolveStep[]) => [toText(start), ...
  * Working set out as in an exercise book: one law per line, the law named at the
  * side, what changed marked with a highlighter, and the reason underneath.
  */
-export function Working({ start, steps, label, startNote = 'The question', ending }: Props) {
+export function Working({ start, steps, label, startNote, ending }: Props) {
+  const lang = useLang();
+  const say = useSay();
   const [shown, setShown] = useState(steps.length);
   const [reasons, setReasons] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -43,14 +46,14 @@ export function Working({ start, steps, label, startNote = 'The question', endin
       <div className="no-print flex flex-wrap gap-2">
         {steps.length > 1 && (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShown(all ? 1 : steps.length)}>
-            {all ? 'One line at a time' : 'Show all lines'}
+            {all ? say('One line at a time', 'පේළියෙන් පේළිය') : say('Show all lines', 'සියලු පේළි පෙන්වන්න')}
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" aria-pressed={!reasons} onClick={() => setReasons((r) => !r)}>
-          {reasons ? 'Hide reasons' : 'Show reasons'}
+          {reasons ? say('Hide reasons', 'හේතු සඟවන්න') : say('Show reasons', 'හේතු පෙන්වන්න')}
         </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={copy}>
-          <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+          <span aria-live="polite">{copied ? say('Copied', 'පිටපත් කළා') : say('Copy', 'පිටපත් කරන්න')}</span>
         </button>
       </div>
       <ol className="book" aria-label={label}>
@@ -61,10 +64,10 @@ export function Working({ start, steps, label, startNote = 'The question', endin
           <p className="text-xl leading-relaxed">
             <ExprView expr={start} wrap />
           </p>
-          <p className="text-ink-2">{startNote}</p>
+          <p className="text-ink-2">{startNote ?? say('The question', 'ප්‍රශ්නය')}</p>
         </li>
         {steps.slice(0, shown).map((s, i) => {
-          const said = explainStep(s);
+          const said = explainStep(s, lang);
           const other = alsoCalled(s);
           return (
             <li key={i}>
@@ -77,8 +80,8 @@ export function Working({ start, steps, label, startNote = 'The question', endin
                   <ExprView expr={s.expr} wrap mark={s.changes.map((c) => c.to)} />
                 </p>
                 <p className="font-semibold text-accent">
-                  {s.law}
-                  {other && reasons && <span className="font-normal text-ink-3"> (or {other})</span>}
+                  {lawIn(s.law, lang)}
+                  {lang === 'si' ? s.law !== 'NOT/XOR rule' && <span className="font-normal text-ink-3"> ({s.law})</span> : other && reasons && <span className="font-normal text-ink-3"> (or {other})</span>}
                 </p>
               </div>
               {reasons && (
@@ -98,10 +101,10 @@ export function Working({ start, steps, label, startNote = 'The question', endin
       {!all && (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn btn-primary" onClick={() => setShown((n) => n + 1)}>
-            Show the next line
+            {say('Show the next line', 'ඊළඟ පේළිය පෙන්වන්න')}
           </button>
           <p className="text-ink-2">
-            Try to write it yourself first. {steps.length - shown} more to go.
+            {say(`Try to write it yourself first. ${steps.length - shown} more to go.`, `මුලින් ඔබම ලියා බලන්න. තව පේළි ${steps.length - shown}යි.`)}
           </p>
         </div>
       )}

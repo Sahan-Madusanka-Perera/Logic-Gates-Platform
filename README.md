@@ -1,7 +1,7 @@
 # Logic Gates Learning Lab
 
 A free, interactive study aid for the **logic gates** unit of **GCE Advanced Level ICT (Sri Lanka)**.
-There's no account and no ads. It works on phones and offline after the first visit.
+It is in English and Sinhala. There's no account and no ads. It works on phones and offline after the first visit.
 
 * **14 lessons** that follow the order and notation of the teacher notes, from 0s and 1s to
   universal gates, Boolean laws, SOP/POS, Karnaugh maps, circuit design, adders, latches and ICs.

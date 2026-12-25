@@ -1,3 +1,4 @@
+import { useSay } from '@/i18n';
 import type { Bit } from '@/lib/logic/types';
 
 /** A 0/1 input switch. Always shows the value as text, never colour alone. */
@@ -16,6 +17,7 @@ export function SignalToggle({
   disabled?: boolean;
   describedBy?: string;
 }) {
+  const say = useSay();
   const on = value === 1;
   const h = size === 'sm' ? 'h-10' : 'h-12';
   return (
@@ -23,7 +25,7 @@ export function SignalToggle({
       type="button"
       role="switch"
       aria-checked={on}
-      aria-label={`Input ${label}, currently ${value}`}
+      aria-label={say(`Input ${label}, currently ${value}`, `ආදානය ${label}, දැන් ${value}`)}
       aria-describedby={describedBy}
       disabled={disabled}
       onClick={() => onChange(on ? 0 : 1)}
@@ -59,9 +61,10 @@ export function Signal({ value, className }: { value: Bit | null | undefined; cl
 
 /** Output indicator: a lamp with an explicit ON/OFF and 1/0 label. */
 export function Lamp({ value, label = 'F', size = 64 }: { value: Bit | null; label?: string; size?: number }) {
+  const say = useSay();
   const on = value === 1;
   return (
-    <div className="flex flex-col items-center gap-1" role="status" aria-live="polite" aria-label={`Output ${label} is ${value ?? 'unknown'}`}>
+    <div className="flex flex-col items-center gap-1" role="status" aria-live="polite" aria-label={say(`Output ${label} is ${value ?? 'unknown'}`, `ප්‍රතිදානය ${label} = ${value ?? '?'}`)}>
       <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className={on ? 'lamp-on' : undefined}>
         <circle cx="32" cy="28" r="20" fill={on ? 'var(--hi)' : 'var(--surface-2)'} stroke={on ? 'var(--hi-strong)' : 'var(--lo)'} strokeWidth="3" />
         {on && <circle cx="32" cy="28" r="27" fill="none" stroke="var(--hi)" strokeOpacity="0.35" strokeWidth="4" />}
